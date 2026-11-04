@@ -69,20 +69,6 @@ function M.config()
         enhanced_diff_hl = true, -- Better contrast between diff highlights (fork-recommended)
         use_icons = true, -- Requires nvim-web-devicons
         file_panel = { win_config = { width = nvim.ui.dimensions.cells("width", "sm") } },
-        hooks = {
-          -- Diff windows first render at a stale narrow width that neither a resize nor `:redraw!` fixes, only entering them does.
-          diff_buf_win_enter = function(_, winid)
-            vim.schedule(function()
-              local current = vim.api.nvim_get_current_win()
-              if winid == current or not vim.api.nvim_win_is_valid(winid) then
-                return
-              end
-
-              vim.api.nvim_set_current_win(winid)
-              vim.api.nvim_set_current_win(current)
-            end)
-          end,
-        },
         view = {
           -- Configure the layout and behavior of different types of views.
           -- Available layouts:

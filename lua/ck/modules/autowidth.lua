@@ -10,6 +10,12 @@ local restore = nil
 --- after `WinEnter` has run, so lowering it there is what keeps an ignored
 --- window at the width it picked for itself.
 local function set_winwidth()
+  -- Setting 'winwidth' resizes the current window even when it is a float, and `BufWinEnter`/`FileType` run with a
+  -- freshly opened float as the current window, e.g. a scrollbar float would grow over the window it is anchored to.
+  if vim.api.nvim_win_get_config(0).relative ~= "" then
+    return
+  end
+
   local ignored = vim.tbl_contains(nvim.disabled_filetypes, vim.bo.filetype) or vim.tbl_contains(nvim.disabled_buffer_types, vim.bo.buftype)
 
   vim.o.winwidth = ignored and vim.o.winminwidth or math.floor(vim.o.columns * WIDTH_RATIO)
