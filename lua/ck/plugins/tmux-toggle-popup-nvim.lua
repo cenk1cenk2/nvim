@@ -46,7 +46,6 @@ function M.config()
           local all = vim.fn.environ()
           local env = {}
           for _, k in pairs({
-            "PATH",
             "VISUAL",
             "EDITOR",
             "GIT_EDITOR",
