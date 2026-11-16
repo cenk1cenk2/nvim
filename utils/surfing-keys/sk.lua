@@ -161,15 +161,6 @@ local function sha1(val)
   return to_32_bits_str(H0) .. to_32_bits_str(H1) .. to_32_bits_str(H2) .. to_32_bits_str(H3) .. to_32_bits_str(H4)
 end
 
-local function utf8_from_byte_array(t)
-  local bytearr = {}
-  for _, v in ipairs(t) do
-    local utf8byte = v < 0 and (0xff + v + 1) or v
-    table.insert(bytearr, string.char(utf8byte))
-  end
-  return table.concat(bytearr)
-end
-
 local opcodes = {
   text = 1,
   binary = 2,
@@ -279,7 +270,7 @@ local function decode_frame()
     end
     current_byte = payload_end + 1
     if result.opcode == opcodes.close then
-      log:write("exit decode: " .. frame .. "\n")
+      logw("exit decode\n")
       return result
     else
       frame = string.sub(frame, current_byte) .. coroutine.yield(result)
@@ -313,24 +304,18 @@ local function close_frame()
 end
 
 local function close_server(server)
-  vim.loop.close(server)
-  -- Work around https://github.com/glacambre/firenvim/issues/49 Note:
-  -- important to do this before nvim_command("qall") because it breaks
-  -- vim.loop.new_timer():start(1000, 100, (function() os.exit() end))
-  -- vim.schedule(function()
-  -- vim.api.nvim_command("qall!")
-  -- end)
+  vim.uv.close(server)
 end
 
 local function connection_handler(server, sock, token)
-  local pipe = vim.loop.new_pipe(false)
+  local pipe = vim.uv.new_pipe(false)
 
   -- https://neovim.io/doc/user/eval.html#v%3Aservername
   local self_addr = vim.v.servername
   if self_addr == nil then
     self_addr = os.getenv("NVIM_LISTEN_ADDRESS")
   end
-  vim.loop.pipe_connect(pipe, self_addr, function(err)
+  vim.uv.pipe_connect(pipe, self_addr, function(err)
     assert(not err, err)
   end)
 
@@ -346,8 +331,8 @@ local function connection_handler(server, sock, token)
   return function(err, chunk)
     assert(not err, err)
     if not chunk then
-      log:write("close_server 1\n")
-      return close_server()
+      logw("close_server 1\n")
+      return close_server(server)
     end
     local _
     if not headers then
@@ -369,7 +354,7 @@ local function connection_handler(server, sock, token)
         -- hasn't been made from a webextension
         -- context: abort.
         sock:close()
-        log:write("close_server 2\n")
+        logw("close_server 2\n")
         close_server(server)
         return
       end
@@ -377,10 +362,6 @@ local function connection_handler(server, sock, token)
       pipe:read_start(function(error, v)
         assert(not error, error)
         if v then
-          local status, res = pcall(vim.fn.msgpackparse, { v })
-          -- log:write("\n======out========\n")
-          -- log:write(v)
-          -- log:write("\n=================\n")
           sock:write(encode_frame(v))
         end
       end)
@@ -391,9 +372,6 @@ local function connection_handler(server, sock, token)
       if decoded_frame.opcode == opcodes.binary then
         current_payload = current_payload .. decoded_frame.payload
         if decoded_frame.fin then
-          -- log:write("\n=======in========\n")
-          -- log:write(current_payload)
-          -- log:write("\n=================\n")
           pipe:write(current_payload)
           current_payload = ""
         end
@@ -405,10 +383,7 @@ local function connection_handler(server, sock, token)
         sock:write(close_frame(decoded_frame))
         sock:close()
         pipe:close()
-        log:write("close_server 3\n")
-        -- close_server(server)
-        log:write("header_parser: " .. coroutine.status(header_parser) .. "\n")
-        log:write("frame_decoder: " .. coroutine.status(frame_decoder) .. "\n")
+        logw("close_server 3\n")
         return
       end
       _, decoded_frame = coroutine.resume(frame_decoder, "")
@@ -419,12 +394,12 @@ end
 current_server_port = 0
 local function start_server(token, port)
   vim.api.nvim_command("doautocmd GUIEnter")
-  local server = vim.loop.new_tcp()
+  local server = vim.uv.new_tcp()
   server:nodelay(true)
   server:bind("127.0.0.1", port)
   server:listen(128, function(err)
     assert(not err, err)
-    local sock = vim.loop.new_tcp()
+    local sock = vim.uv.new_tcp()
     sock:nodelay(true)
     server:accept(sock)
     sock:read_start(connection_handler(server, sock, token))
@@ -438,151 +413,131 @@ end
 
 function write_stdout(id, data)
   -- The native messaging protocol expects the message's length
-  -- to precede the message. It has to use native endianness. We
-  -- assume big endian.
+  -- to precede the message, in native (little) endianness.
   -- https://developer.chrome.com/docs/apps/nativeMessaging/#native-messaging-host-protocol
+  -- The payload is concatenated: unpacking it through string.byte passes one argument
+  -- per byte, and LuaJIT refuses past ~8000 of them.
   local len = string.len(data)
-  local lenstr =
-    string.char(bit.band(len, 255), bit.band(bit.rshift(len, 8), 255), bit.band(bit.rshift(len, 16), 255), bit.band(bit.rshift(len, 24), 255), string.byte(data, 1, -1))
+  local frame = string.char(bit.band(len, 255), bit.band(bit.rshift(len, 8), 255), bit.band(bit.rshift(len, 16), 255), bit.band(bit.rshift(len, 24), 255)) .. data
 
-  vim.api.nvim_chan_send(id, lenstr)
+  vim.api.nvim_chan_send(id, frame)
 end
 
-function handle_input(id, data)
-  local tab = { string.byte(data[1], 5, -1) }
-  data = utf8_from_byte_array(tab)
-  log:write("stdin: " .. data .. "\n")
-  if string.len(data) == 0 then
-    log:write("qall: " .. current_server_port .. "\n")
-    vim.api.nvim_command("qall!")
-  end
-  data = vim.fn.json_decode(data)
+function handle_input(data)
   if data["startServer"] and data["password"] then
     vim.g.surfingkeys_standalone = data["standalone"]
     return start_server(data["password"], 0)
   elseif data["mode"] then
-    vim.fn["SetSurfingkeysStandAlone"](data["mode"])
     return {
       mode = data["mode"],
     }
   end
 end
 
-home_dir = os.getenv("HOME")
-if home_dir == nil then
-  home_dir = os.getenv("USERPROFILE")
+-- Logging records every message both ways, editor contents included, so it only runs
+-- while the marker file exists.
+local log_path = vim.fn.stdpath("state") .. "/surfingkeys.log"
+if vim.uv.fs_stat(log_path .. ".on") then
+  log = io.open(log_path, "a")
+  log:setvbuf("no")
 end
-log = io.open(home_dir .. "/.local/state/nvim/surfingkeys.log", "a")
-log:setvbuf("no")
 
-surfingkeys_server_id = 0
-if vim.g ~= nil and vim.g.server_token ~= nil then
-  print("start server...")
+function logw(msg)
+  if log ~= nil then
+    log:write(msg)
+  end
+end
+
+-- A channel delivers stdin as lines with NUL and newline swapped, and one on_stdin call
+-- is not one message: a 0x0A length byte splits it and long messages arrive in pieces.
+local stdin_buffer = ""
+
+local function take_message()
+  if #stdin_buffer < 4 then
+    return nil
+  end
+  local b1, b2, b3, b4 = string.byte(stdin_buffer, 1, 4)
+  local len = b1 + b2 * 256 + b3 * 65536 + b4 * 16777216
+  if #stdin_buffer < 4 + len then
+    return nil
+  end
+  local text = string.sub(stdin_buffer, 5, 4 + len)
+  stdin_buffer = string.sub(stdin_buffer, 5 + len)
+
+  return text
+end
+
+local function respond_to(id, text)
+  logw("stdin: " .. text .. "\n")
+  local decoded, req = pcall(vim.json.decode, text)
+  local status, res = false, req
+  if decoded then
+    status, res = pcall(handle_input, req)
+  end
+  local resp = vim.json.encode({
+    status = status,
+    res = res,
+    id = decoded and type(req) == "table" and req["id"] or nil,
+  })
+  write_stdout(id, resp)
+  logw("stdout: " .. resp .. "\n")
+end
+
+if vim.g.server_token ~= nil then
   print(start_server(vim.g.server_token, vim.g.server_port))
-elseif vim.fn ~= nil then
-  surfingkeys_server_id = vim.fn.stdioopen({
-    on_stdin = function(id, data, event)
-      local status, res = pcall(handle_input, id, data)
-      local resp = vim.fn.json_encode({ status = status, res = res })
-      write_stdout(id, resp)
-      log:write("stdout: " .. resp .. "\n")
+else
+  vim.fn.stdioopen({
+    on_stdin = function(id, data)
+      if #data == 1 and data[1] == "" then
+        logw("qall: " .. current_server_port .. "\n")
+        vim.cmd("qall!")
+        return
+      end
+      local parts = {}
+      for i, chunk in ipairs(data) do
+        parts[i] = (string.gsub(chunk, "\n", "\0"))
+      end
+      stdin_buffer = stdin_buffer .. table.concat(parts, "\n")
+      for text in take_message do
+        respond_to(id, text)
+      end
     end,
   })
-else
-  vim.api.nvim_command("quit")
 end
 
-function _G.surfingkeys_notify(event, ...)
-  vim.fn.rpcnotify(0, "surfingkeys:rpc", event, ...)
-end
+-- Root-detecting tools such as LSP servers would otherwise scan the browser's cwd.
+vim.api.nvim_set_current_dir(vim.fn.fnamemodify(vim.fn.tempname(), ":h"))
 
-_G.surfingkeys_tempdir = "/tmp/surfingkeys"
-vim.fn.mkdir(surfingkeys_tempdir, "p")
-vim.api.nvim_set_current_dir(surfingkeys_tempdir)
-
-local random = math.random
-local function uuid()
-  local template = "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx"
-  return string.gsub(template, "[xy]", function(c)
-    local v = (c == "x") and random(0, 0xf) or random(8, 0xb)
-    return string.format("%x", v)
-  end)
-end
-
-function _G.surfingkeys_scratch(fn, content, type)
-  local filetype = "markdown"
+function _G.surfingkeys_scratch(content, kind)
   local bufnr = vim.api.nvim_create_buf(false, false)
-  local filename = string.format("%s/%s.%s", surfingkeys_tempdir, uuid(), filetype)
 
-  vim.api.nvim_buf_set_name(bufnr, filename)
+  vim.api.nvim_buf_set_name(bufnr, vim.fn.tempname() .. ".md")
   vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, vim.split(base64_dec(content), "\n"))
-  vim.api.nvim_set_option_value("filetype", filetype, { buf = bufnr })
-  vim.api.nvim_set_option_value("bufhidden", "wipe", { buf = bufnr })
-  vim.api.nvim_set_option_value("swapfile", false, { buf = bufnr })
-  vim.api.nvim_set_option_value("modified", false, { buf = bufnr })
+  vim.bo[bufnr].filetype = "markdown"
+  vim.bo[bufnr].bufhidden = "wipe"
+  vim.bo[bufnr].swapfile = false
+  vim.bo[bufnr].modified = false
   vim.api.nvim_win_set_buf(0, bufnr)
   vim.api.nvim_exec_autocmds({ "BufReadPre", "BufRead", "BufReadPost" }, { buffer = bufnr })
   vim.cmd("silent only")
 
-  if vim.tbl_contains({ "url", "input" }, type) then
-    vim.api.nvim_set_option_value("number", false, { buf = bufnr })
-    vim.api.nvim_set_option_value("relativenumber", false, { buf = bufnr })
+  vim.api.nvim_create_autocmd("BufWriteCmd", {
+    buffer = bufnr,
+    callback = function()
+      vim.rpcnotify(0, "surfingkeys:rpc", "WriteData", { vim.api.nvim_buf_get_lines(bufnr, 0, -1, false) })
+      vim.bo[bufnr].modified = false
+    end,
+  })
 
-    vim.keymap.set("i", "<CR>", function()
-      vim.cmd([[<ESC>:w<CR>]])
-    end, { silent = true, buffer = bufnr })
+  if kind == "url" or kind == "input" then
+    vim.wo.number = false
+    vim.wo.relativenumber = false
+    vim.keymap.set("i", "<CR>", "<Esc><Cmd>write<CR>", { silent = true, buffer = bufnr })
   end
 end
 
--- require("utils.setup").define_autocmds({
---   {
---     "BufWriteCmd",
---     {
---       group = "_surfingkeys",
---       pattern = "surfingkeys://*",
---       callback = function(event)
---         surfingkeys_notify("WriteData", vim.json.encode(vim.api.nvim_buf_get_lines(event.buf, 0, -1, false)))
---         vim.api.nvim_set_option_value("modified", false, { buf = event.buf })
---       end,
---     },
---   },
--- })
-
-require("ck.setup").init({
-  autocmds = {
-    {
-      event = "BufWriteCmd",
-      group = "_surfingkeys",
-      pattern = ("%s/*"):format(surfingkeys_tempdir),
-      callback = function(event)
-        vim.cmd([[call SurfingkeysWrite()]])
-
-        -- surfingkeys_notify("WriteData", vim.api.nvim_buf_get_lines(event.buf, 0, -1, false))
-        -- vim.api.nvim_set_option_value("modified", false, { buf = event.buf })
-      end,
-    },
-  },
-})
-
-vim.cmd(
-  [[
+vim.cmd([[
 function! NewScratch(fn, content, type)
-    call v:lua.surfingkeys_scratch(a:fn, a:content, a:type)
+    call v:lua.surfingkeys_scratch(a:content, a:type)
 endfunction
-
-function! SetSurfingkeysStandAlone(v)
-endfunction
-
-function! SurfingkeysNotify(event, ...)
-    call rpcnotify(0, 'surfingkeys:rpc', a:event, a:000)
-endfunction
-
-function! SurfingkeysWrite()
-    call SurfingkeysNotify("WriteData", getbufline('%', 0, '$'))
-    set nomodified
-endfunction
-]],
-  false
-)
-
-print("Surfing keys server ready.")
+]])
