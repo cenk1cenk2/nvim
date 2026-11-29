@@ -2,16 +2,25 @@ local M = {}
 
 local path_sep = OS_UNAME == "windows" and "\\" or "/"
 
+local headless
+
 --- Checks if currently running in headless mode.
 ---@return boolean
 function _G.is_headless()
-  return #vim.api.nvim_list_uis() == 0 and #vim.tbl_filter(function(argv)
+  -- nvim_list_uis is not allowed in fast events (luv callbacks), so reuse the last answer there
+  if vim.in_fast_event() and headless ~= nil then
+    return headless
+  end
+
+  headless = #vim.api.nvim_list_uis() == 0 and #vim.tbl_filter(function(argv)
     if argv:find("sk.lua$") then
       return true
     end
 
     return false
   end, vim.v.argv) == 0
+
+  return headless
 end
 
 ---Join path segments that were passed as input
