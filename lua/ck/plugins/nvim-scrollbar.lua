@@ -9,8 +9,6 @@ function M.config()
       ---@type Plugin
       return {
         "petertriho/nvim-scrollbar",
-        -- TODO: @cenk1cenk2 drop the branch once v2 lands on main on 2026-11-16, https://github.com/petertriho/nvim-scrollbar/issues/121
-        branch = "refactor/v2",
         event = "BufReadPre",
       }
     end,
