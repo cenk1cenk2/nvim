@@ -259,6 +259,13 @@ function M.config()
           desc = "annotate send to sidekick",
         },
         {
+          fn.wk_keystroke({ categories.MARK, "y" }),
+          function()
+            require("annotate").export({ to = "clipboard" })
+          end,
+          desc = "annotate export to clipboard",
+        },
+        {
           fn.wk_keystroke({ categories.MARK, "X" }),
           function()
             require("annotate").clear({ force = true })
