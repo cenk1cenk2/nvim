@@ -10,7 +10,7 @@ COMMIT_TAG="nightly"
 # COMMIT_SHA="3b6e8e484edfb5f60990def1d90c4d046b59dc7e"
 # PATCHES=("https://patch-diff.githubusercontent.com/raw/neovim/neovim/pull/20130.patch")
 
-REMOTE_API_URL="https://api.github.com/repos/neovim/neovim"
+REMOTE_URL="https://github.com/neovim/neovim"
 
 ## inject logger
 LOG_LEVEL=${LOG_LEVEL-"INFO"}
@@ -30,8 +30,13 @@ NVIM_LAST_BUILD_HEAD=$(echo "$NVIM_VERSION" | sed -E 's/.*(-dev-|\+g)(.*)$/\2/')
 log_info "Current neovim version: ${NVIM_VERSION}"
 
 if [ -x "$(command -v nvim)" ]; then
-  if [[ -z "$COMMIT_TAG" ]] && [[ -z "$COMMIT_SHA" ]] && [[ -x "$(command -v curl)" ]] && [[ -x "$(command -v jq)" ]]; then
-    REMOTE_LATEST_COMMIT=$(curl -L -s -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" "$REMOTE_API_URL/commits?per_page=1" | jq -r '. | first .sha')
+  if [[ -z "$COMMIT_TAG" ]] && [[ -z "$COMMIT_SHA" ]]; then
+    REMOTE_LATEST_COMMIT=$(git ls-remote "$REMOTE_URL" HEAD | cut -f1)
+
+    if [[ -z "$REMOTE_LATEST_COMMIT" ]]; then
+      log_warn "Can not resolve the remote latest commit from: ${REMOTE_URL}"
+      exit 1
+    fi
 
     log_info "Current neovim head: ${NVIM_LAST_BUILD_HEAD}"
     log_info "Checking neovim remote latest commit: ${REMOTE_LATEST_COMMIT}"
@@ -40,8 +45,13 @@ if [ -x "$(command -v nvim)" ]; then
       log_warn "No need to rebuild! Already at latest commit."
       exit 0
     fi
-  elif [[ -n "$COMMIT_TAG" ]] && [[ -x "$(command -v curl)" ]] && [[ -x "$(command -v jq)" ]] && ! [[ "$COMMIT_TAG" =~ ^v\d\.\d\.\d ]]; then
-    REMOTE_LATEST_COMMIT=$(curl -L -s -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" "$REMOTE_API_URL/git/matching-refs/tags/nightly" | jq -r '. | first | .object.sha')
+  elif [[ -n "$COMMIT_TAG" ]] && ! [[ "$COMMIT_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+ ]]; then
+    REMOTE_LATEST_COMMIT=$(git ls-remote "$REMOTE_URL" "refs/tags/${COMMIT_TAG}" "refs/tags/${COMMIT_TAG}^{}" | tail -1 | cut -f1)
+
+    if [[ -z "$REMOTE_LATEST_COMMIT" ]]; then
+      log_warn "Can not resolve the remote commit for tag: ${COMMIT_TAG}"
+      exit 1
+    fi
 
     log_info "Current neovim head: ${NVIM_LAST_BUILD_HEAD}"
     log_info "Checking neovim remote latest commit: ${REMOTE_LATEST_COMMIT} for ${COMMIT_TAG}"

@@ -15,7 +15,7 @@ M.terminal_previewer = previewers.new_buffer_previewer({
     return selection.entry.name
   end,
   define_preview = function(self, selection, _)
-    local buf = vim.F.npcall(function()
+    local buf = vim.npcall(function()
       return selection.entry.bufnr
     end)
 
