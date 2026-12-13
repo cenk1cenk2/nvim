@@ -99,16 +99,21 @@ if [ -n "$COMMIT_SHA" ]; then
   git checkout "$COMMIT_SHA"
 fi
 
-for PATCH in "${PATCHES[@]}"; do
-  log_info "Applying patch: $PATCH"
+if (( ${#PATCHES[@]} )); then
+  for PATCH in "${PATCHES[@]}"; do
+    log_info "Applying patch: $PATCH"
 
-  rm p.patch
-  wget -O "p.patch" "$PATCH"
-  git apply p.patch
-done
+    rm -f p.patch
+    wget -O "p.patch" "$PATCH"
+    git apply p.patch
+  done
+fi
 
 log_start "Building neovim..."
-sudo make CMAKE_BUILD_TYPE=Release install
+# ghostty's zig build reads git tags from the nearest repository and panics on the neovim "nightly" tag
+export GIT_CEILING_DIRECTORIES="${TMP_DOWNLOAD_PATH}/.deps"
+make CMAKE_BUILD_TYPE=Release
+sudo make install
 log_finish "Finished installing neovim."
 
 log_debug "Clean up temporary path."
