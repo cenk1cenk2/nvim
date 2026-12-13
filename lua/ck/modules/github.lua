@@ -24,7 +24,7 @@ end
 ---Runs an interactive `gh` command in a floating terminal so its prompts can be answered.
 ---@param cmd string
 function M.terminal(cmd)
-  require("ck.plugins.toggleterm-nvim").create_float_terminal({ cmd = cmd, close_on_exit = false }):toggle()
+  require("ck.modules.terminal").float({ name = cmd, cmd = cmd, close_on_exit = false })
 end
 
 ---Opens the pull request of the current branch in a snacks gh buffer.

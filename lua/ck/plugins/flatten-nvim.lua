@@ -38,8 +38,8 @@ function M.config()
           pre_open = function(opts)
             require("ck.modules.flatten").pre_open(opts)
 
-            if vim.env["TMUX"] and require("tmux-toggle-popup").close() then
-              log:info("Closed popup windows.")
+            if require("ck.modules.terminal").close() then
+              log:info("Closed terminal windows.")
             end
           end,
           should_block = function(argv)

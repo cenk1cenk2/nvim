@@ -9,6 +9,8 @@ if vim.tbl_contains({ "emanet" }, vim.uv.os_gethostname()) then
   nvim.lsp.automatic_update = false
 end
 
+nvim.terminal.provider = "tmux-toggle-popup"
+
 nvim.lsp.features.inline_completion.enabled = function()
   return vim.tbl_contains(nvim.lsp.ai.completion.provider, "inline")
 end

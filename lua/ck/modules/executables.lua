@@ -5,7 +5,6 @@ local utils = require("ck.utils")
 local M = {}
 
 ---@module "plenary.job"
----@module "toggleterm"
 
 ---@return string[]
 function M.get_selection()
@@ -90,81 +89,6 @@ function M.run_buffer_clipboard_command(lines, opts, cb)
   j:start()
 
   return j
-end
-
----@class Executables.RunTemporaryBufferToTerminalCommandOptions: TermCreateArgs
----@field cmd (fun(path: string, filetype: string): string) | string
-
----
----@param opts Executables.RunTemporaryBufferToTerminalCommandOptions
----@return Terminal?
-function M.run_buffer_to_terminal_command(opts)
-  local terminal = require("ck.plugins.toggleterm-nvim")
-
-  local bufnr = vim.api.nvim_get_current_buf()
-
-  local path = require("ck.utils.fs").get_buffer_filepath(bufnr)
-  local filetype = vim.api.nvim_get_option_value("filetype", { buf = bufnr })
-
-  if type(opts.cmd) == "function" then
-    opts.cmd = opts.cmd(path, filetype)
-  end
-
-  return terminal
-    .create_float_terminal(vim.tbl_extend("force", opts, {
-      on_failure = function(j)
-        log:error("Error running command:\n%s", table.concat(j:stderr_result(), "\n"))
-      end,
-    }))
-    :toggle()
-end
-
----
----@param lines string[]
----@param opts Executables.RunTemporaryBufferToTerminalCommandOptions
----@return Terminal?
-function M.run_buffer_to_temporary_terminal_command(lines, opts)
-  local terminal = require("ck.plugins.toggleterm-nvim")
-
-  local bufnr = vim.api.nvim_get_current_buf()
-
-  local path = table.concat({ os.tmpname(), require("ck.utils.fs").get_buffer_extension(bufnr) }, ".")
-  local filetype = vim.api.nvim_get_option_value("filetype", { buf = bufnr })
-
-  local fd, err = io.open(path, "w+")
-
-  if fd == nil or err then
-    log:error("Failed to open temporary file: %s", err)
-
-    return
-  end
-
-  fd:write(table.concat(lines, "\n"))
-  fd:flush()
-  fd:close()
-
-  if type(opts.cmd) == "function" then
-    opts.cmd = opts.cmd(path, filetype)
-  end
-
-  return terminal
-    .create_float_terminal(vim.tbl_extend("force", opts, {
-      on_close = function()
-        local ok = os.remove(path)
-
-        if not ok then
-          log:error("Failed to remove temporary path: %s", path)
-
-          return
-        end
-
-        log:info("Temporary path removed: %s", path)
-      end,
-      on_failure = function(j)
-        log:error("Error running command:\n%s", table.concat(j:stderr_result(), "\n"))
-      end,
-    }))
-    :toggle()
 end
 
 function M.run_genpass()

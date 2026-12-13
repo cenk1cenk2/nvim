@@ -18,7 +18,6 @@ local plugins = {
   "lazydev-nvim",
   "mason",
   "mason-nvim-dap",
-  "toggleterm-nvim",
   "tmux-toggle-popup-nvim",
   "flatten-nvim",
   "nvim-window-picker",

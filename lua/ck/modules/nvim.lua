@@ -3,22 +3,11 @@ local M = {}
 local log = require("ck.log")
 
 function M.rebuild_latest_neovim()
-  if not vim.env["TMUX"] then
-    return require("ck.plugins.toggleterm-nvim")
-      .create_terminal(require("ck.plugins.toggleterm-nvim").generate_defaults_float_terminal({
-        cmd = join_paths(get_config_dir(), "/utils/install-latest-neovim.sh"),
-        close_on_exit = false,
-      }))
-      :toggle()
-  end
-
-  require("ck.plugins.tmux-toggle-popup-nvim").create_terminal({
-    command = { "./utils/install-latest-neovim.sh" },
+  require("ck.modules.terminal").open({
     name = "rebuild",
-    flags = {
-      close_on_exit = false,
-      start_directory = get_config_dir(),
-    },
+    cmd = { "./utils/install-latest-neovim.sh" },
+    cwd = get_config_dir(),
+    close_on_exit = false,
   })
 end
 

@@ -111,6 +111,12 @@ return {
     },
   },
 
+  terminal = {
+    -- tmux-toggle-popup falls back to snacks outside of tmux.
+    ---@type "tmux-toggle-popup" | "snacks"
+    provider = "tmux-toggle-popup",
+  },
+
   disabled_filetypes = {
     "terminal",
     "checkhealth",

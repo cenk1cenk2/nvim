@@ -6,6 +6,7 @@ local modules = {
   "autocmds",
   "filetype",
   "executables",
+  "terminal",
   "quit",
   -- rest
   "autowidth",

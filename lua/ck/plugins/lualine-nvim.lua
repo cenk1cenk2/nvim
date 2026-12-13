@@ -85,7 +85,7 @@ function M.config()
         --   lualine_z = {},
         -- },
         tabline = nil,
-        extensions = { "nvim-tree", "aerial", "quickfix", "nvim-dap-ui", "toggleterm" },
+        extensions = { "nvim-tree", "aerial", "quickfix", "nvim-dap-ui" },
       }
     end,
     on_setup = function(c)
