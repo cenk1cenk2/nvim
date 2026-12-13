@@ -4,6 +4,7 @@
 
 SECONDS=0
 set -o pipefail
+set -e
 
 COMMIT_TAG="nightly"
 # https://github.com/neovim/neovim/pull/36885
