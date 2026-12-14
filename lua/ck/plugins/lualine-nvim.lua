@@ -52,6 +52,7 @@ function M.config()
             components.spaces,
             -- components.encoding,
             components.session,
+            components.annotate,
             components.dap,
             components.diagnostics,
             components.treesitter,
@@ -282,6 +283,15 @@ function M.components()
           and vim.tbl_contains({ "yaml", "helm", "yaml.compose", "yaml.gitlab-ci", "json", "json5", "jsonc", "toml" }, vim.api.nvim_get_option_value("ft", { buf = 0 }))
           and is_loaded("schema-companion")
       end,
+    },
+    annotate = {
+      "annotate",
+      icon = nvim.ui.icons.ui.Note,
+      color = {
+        fg = nvim.ui.colors.yellow[600],
+        bg = nvim.ui.colors.bg[300],
+      },
+      cond = conditions.hide_in_width,
     },
     diagnostics = {
       "diagnostics",
