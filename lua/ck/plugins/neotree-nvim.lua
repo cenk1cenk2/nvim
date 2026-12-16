@@ -514,15 +514,17 @@ function M.config()
       local picker = {}
       M.left_sources = {}
       for _, source in ipairs(c.sources) do
-        local name = source.alias or source[1]
-        table.insert(picker, { name, priority = source.picker_priority or source.priority })
-        if source.position == "left" then
-          M.left_sources[name] = true
+        if type(source) == "table" and source[1] ~= nil then
+          local name = source.alias or source[1]
+          table.insert(picker, { name, priority = source.picker_priority or source.priority })
+          if source.position == "left" then
+            M.left_sources[name] = true
+          end
         end
       end
-      M.sources = fn.resolve_ordered(picker, 1)
-      c.sources = fn.resolve_ordered(c.sources, 1)
-      c.source_selector.sources = fn.resolve_ordered(c.source_selector.sources)
+      M.sources = fn.resolve_ordered(picker, 1, "neo-tree.picker")
+      c.sources = fn.resolve_ordered(c.sources, 1, "neo-tree.sources")
+      c.source_selector.sources = fn.resolve_ordered(c.source_selector.sources, nil, "neo-tree.source_selector.sources")
 
       require("neo-tree").setup(c)
     end,

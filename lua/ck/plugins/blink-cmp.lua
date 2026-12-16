@@ -374,9 +374,9 @@ function M.config()
       }
     end,
     on_setup = function(c, _, fn)
-      c.sources.default = fn.resolve_ordered(c.sources.default, 1)
+      c.sources.default = fn.resolve_ordered(c.sources.default, 1, "blink.sources.default")
       for ft, entries in pairs(c.sources.per_filetype) do
-        local sources = fn.resolve_ordered(entries, 1)
+        local sources = fn.resolve_ordered(entries, 1, "blink.sources.per_filetype." .. ft)
         sources.inherit_defaults = entries.inherit_defaults
         c.sources.per_filetype[ft] = sources
       end

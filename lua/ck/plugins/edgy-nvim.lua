@@ -166,7 +166,7 @@ function M.config()
     end,
     on_setup = function(c, _, fn)
       for _, edge in ipairs({ "top", "bottom", "left", "right" }) do
-        c[edge] = fn.resolve_ordered(c[edge])
+        c[edge] = fn.resolve_ordered(c[edge], nil, "edgy." .. edge)
       end
 
       require("edgy").setup(c)

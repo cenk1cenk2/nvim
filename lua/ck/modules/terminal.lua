@@ -32,6 +32,7 @@ function M.setup()
   require("ck.setup").setup_callback(require("ck.plugins.edgy-nvim").name, function(c)
     vim.list_extend(c.bottom, {
       {
+        priority = 1000,
         ft = "snacks_terminal",
         size = {
           height = nvim.ui.dimensions.dock("height", "sm"),

@@ -441,21 +441,35 @@ end
 ---@field local_keystroke SetupFnLocalKeystroke
 ---@field wk_keystroke SetupFnWkKeystroke
 
----@alias SetupFnResolveOrdered fun(entries: {priority: number}[], field?: integer|string): any[]
+---@alias SetupFnResolveOrdered fun(entries: {priority: number}[], field?: integer|string, label?: string): any[]
 
 ---@type SetupFnResolveOrdered
-function M.fn.resolve_ordered(entries, field)
+function M.fn.resolve_ordered(entries, field, label)
+  label = label or "resolve_ordered"
   local indices = {}
-  for i in ipairs(entries) do
-    indices[i] = i
+  local priorities = {}
+  for i, entry in ipairs(entries) do
+    if type(entry) ~= "table" then
+      log:error("[%s] Entry %d is not a table. Skipping: %s", label, i, entry)
+    elseif field and entry[field] == nil then
+      log:error("[%s] Entry %d lacks field %s. Skipping: %s", label, i, field, entry)
+    else
+      local priority = entry.priority
+      if type(priority) ~= "number" or priority ~= priority then
+        log:warn("[%s] Entry %d has no numeric priority. Placing last: %s", label, i, entry)
+        priority = math.huge
+      end
+      priorities[i] = priority
+      table.insert(indices, i)
+    end
   end
 
   table.sort(indices, function(a, b)
-    if entries[a].priority == entries[b].priority then
+    if priorities[a] == priorities[b] then
       return a < b
     end
 
-    return entries[a].priority < entries[b].priority
+    return priorities[a] < priorities[b]
   end)
 
   return vim.tbl_map(function(i)

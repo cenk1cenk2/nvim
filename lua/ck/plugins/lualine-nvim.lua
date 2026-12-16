@@ -36,11 +36,11 @@ function M.config()
       for _, key in ipairs({ "sections", "inactive_sections" }) do
         local sections = {}
         for section, entries in pairs(c[key]) do
-          sections["lualine_" .. section] = fn.resolve_ordered(entries)
+          sections["lualine_" .. section] = fn.resolve_ordered(entries, nil, "lualine." .. key .. "." .. section)
         end
         c[key] = sections
       end
-      c.extensions = fn.resolve_ordered(c.extensions, 1)
+      c.extensions = fn.resolve_ordered(c.extensions, 1, "lualine.extensions")
 
       require("lualine").setup(c)
     end,
