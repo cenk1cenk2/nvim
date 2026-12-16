@@ -84,13 +84,14 @@ nvim.lsp.servers = {
   "svelte",
   "systemd_lsp",
   "tailwindcss",
-  "taplo",
   "terraformls",
+  "tombi",
   "ty",
   "typos_lsp",
   "vale_ls",
   "vtsls",
   "yamlls",
+  "zls",
   -- "docker_compose_language_service",
   -- "gitlab_ci_ls",
   -- "pyright",
@@ -210,6 +211,7 @@ nvim.treesitter.parsers = {
   "vue",
   "xml",
   "yaml",
+  "zig",
 }
 
 nvim.treesitter.custom_parsers = {}
