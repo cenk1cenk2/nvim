@@ -212,13 +212,13 @@ nvim.treesitter.parsers = {
   "xml",
   "yaml",
   "zig",
+  "zsh",
 }
 
 nvim.treesitter.custom_parsers = {}
 
 nvim.treesitter.ft_parsers = {
-  ["yaml"] = { "yaml.ansible", "yaml.compose", "yaml.gitlab-ci" },
+  ["yaml"] = { "yaml.ansible", "yaml.compose", "yaml.gitlab-ci", "yaml.helm-values" },
   ["json"] = { "jsonc" },
-  ["bash"] = { "zsh" },
   ["ini"] = { "confini", "conf" },
 }

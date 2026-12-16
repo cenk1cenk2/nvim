@@ -2,7 +2,7 @@
 ---@type vim.lsp.ClientConfig
 return {
   override = function(config)
-    return require("schema-companion").setup_client(
+    local helm = require("schema-companion").setup_client(
       require("schema-companion").adapters.helmls.setup({
         sources = {
           require("schema-companion").sources.matchers.kubernetes.setup({ version = "master" }),
@@ -33,6 +33,19 @@ return {
       }),
       config
     )
+
+    -- yamlls owns schema selection for values; Helm still provides chart completion.
+    local on_attach = helm.on_attach
+    helm.on_attach = function(client, bufnr)
+      if vim.bo[bufnr].filetype == "yaml.helm-values" then
+        if config.on_attach then
+          config.on_attach(client, bufnr)
+        end
+        return
+      end
+      on_attach(client, bufnr)
+    end
+    return helm
   end,
   settings = {
     flags = {

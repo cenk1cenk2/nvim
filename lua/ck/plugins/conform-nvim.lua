@@ -200,6 +200,7 @@ function M.register()
     "yaml.ansible",
     "yaml.compose",
     "yaml.gitlab-ci",
+    "yaml.helm-values",
     "json",
     "jsonc",
     "html",
@@ -232,7 +233,7 @@ function M.register()
   tools.register(METHOD, "sqruff", { "sql", "mysql", "plsql" })
   -- tools.register(METHOD, "prettierd", { "sql", "mysql", "plsql" })
 
-  tools.register(METHOD, "shfmt", { "sh", "bash", "zsh" })
+  tools.register(METHOD, "shfmt", { "sh", "bash" })
   -- lsp_utils.register(METHOD, "beautysh", {
   --   "sh",
   --   "bash",

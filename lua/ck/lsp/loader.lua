@@ -8,7 +8,11 @@ local log = require("ck.log")
 local function launch_server(server_name)
   log:trace("LSP server is configured: %s", server_name)
 
-  local config = vim.lsp.config[server_name] or {}
+  local config = vim.lsp.config[server_name]
+  if not config then
+    log:warn("Missing LSP configuration: %s", server_name)
+    return
+  end
 
   if type(config.override) == "function" then
     config = config.override(config) or {}

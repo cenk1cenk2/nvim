@@ -47,7 +47,8 @@ function M.config()
 end
 
 function M.register()
-  tools.register(METHOD, "shellcheck", { "sh", "bash", "zsh" })
+  tools.register(METHOD, "shellcheck", { "sh", "bash" })
+  tools.register(METHOD, "zsh", { "zsh" })
   tools.register(METHOD, "hadolint", { "dockerfile" })
   tools.register(METHOD, "proto", { "protolint" })
   -- tools.register(METHOD, "tfvalidate", { "terraform", "tfvars" })
@@ -64,6 +65,12 @@ end
 
 function M.extend_tools()
   local lint = require("lint")
+
+  -- libuv pipes cannot be reopened as /dev/stdin, and Zsh omits line numbers with -s.
+  lint.linters.zsh = vim.tbl_extend("force", require("lint.linters.zsh"), {
+    args = { "--no-exec", "--no-rcs", "--no-globalrcs", "-s" },
+    parser = require("lint.parser").from_errorformat("zsh:%l: %m,zsh: %m", { source = "zsh" }),
+  })
 
   ---@type lint.Linter
   lint.linters["shellcheck"] = vim.tbl_deep_extend("force", require("lint.linters.shellcheck"), {

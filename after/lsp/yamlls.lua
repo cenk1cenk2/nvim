@@ -1,10 +1,26 @@
 ---@type vim.lsp.ClientConfig
 return {
   override = function(config)
+    local kubernetes = require("schema-companion").sources.matchers.kubernetes.setup({ version = "master" })
     return require("schema-companion").setup_client(
       require("schema-companion").adapters.yamlls.setup({
         sources = {
-          require("schema-companion").sources.matchers.kubernetes.setup({ version = "master" }),
+          {
+            name = "Kubernetes",
+            match = function(_, ctx, bufnr)
+              if vim.bo[bufnr].filetype ~= "yaml.helm-values" then
+                return kubernetes:match(ctx, bufnr)
+              end
+
+              local chart = require("ck.modules.filetype").chart_root(vim.api.nvim_buf_get_name(bufnr))
+              local schema = chart and vim.fs.joinpath(chart, "values.schema.json")
+              if not schema or vim.fn.filereadable(schema) == 0 then
+                return {}
+              end
+
+              return { { name = "Helm values", uri = vim.uri.from_fname(schema), source = "Helm" } }
+            end,
+          },
           require("schema-companion").sources.lsp.setup(),
           require("schema-companion").sources.schemas.setup({
             {
@@ -42,7 +58,7 @@ return {
     "yaml",
     "yaml.gitlab-ci",
     "yaml.compose",
-    "!yaml.ansible",
+    "yaml.helm-values",
   },
   settings = {
     flags = {
@@ -54,10 +70,7 @@ return {
       completion = true,
       validate = true,
       format = { enable = false },
-      -- customTags = {
-      --   "!reference sequence",
-      --   "!environment sequence",
-      -- },
+      customTags = { "!reference sequence" },
       editor = {
         formatOnType = false,
       },
@@ -81,11 +94,11 @@ return {
         --   "*service*.{yml,yaml}",
         --   "kubectl-edit*.yaml",
         -- },
-        ["https://raw.githubusercontent.com/argoproj/argo-workflows/master/api/jsonschema/schema.json"] = { "*argocd*.{yml,yaml}" },
         ["http://json.schemastore.org/chart"] = { "Chart.{yml,yaml}" },
         ["https://gitlab.com/gitlab-org/gitlab/-/raw/master/app/assets/javascripts/editor/schema/ci.json"] = {
           ".gitlab-ci.{yml,yaml}",
           ".gitlab-ci.*.{yml,yaml}",
+          ".gitlab/ci/**/*.{yml,yaml}",
         },
         ["https://json.schemastore.org/drone.json"] = { ".drone.yml" },
         ["https://raw.githubusercontent.com/ansible-community/schemas/main/f/ansible-playbook.json"] = {

@@ -48,20 +48,16 @@ function M.setup()
 
         if (chart and vim.fs.relpath(chart, file):find("^templates/")) or (not file and path:find("/templates/")) then
           return "helm"
-        elseif name:find("%.gitlab%-ci%.") then
+        elseif chart and vim.fs.dirname(file) == chart and (name:match("^values%.ya?ml$") or name:match("^values[._-].+%.ya?ml$")) then
+          return "yaml.helm-values"
+        elseif name:find("%.gitlab%-ci%.") or path:find("/.gitlab/ci/", 1, true) then
           return "yaml.gitlab-ci"
         elseif name:find("compose") then
           return "yaml.compose"
         elseif not chart then
           local root = vim.fs.root(path, { "ansible.cfg", ".ansible-lint", ".vault-password" })
 
-          if
-            root
-            and vim.fs.dirname(path) ~= root
-            and not vim.iter(vim.fs.dirname(vim.fs.relpath(root, path)):gmatch("[^/]+")):any(function(dir)
-              return vim.tbl_contains({ "environments", "vars", "group_vars", "host_vars", "files", "templates" }, dir)
-            end)
-          then
+          if root and M.is_ansible(vim.fs.relpath(root, path)) then
             return "yaml.ansible"
           end
         end
@@ -70,6 +66,25 @@ function M.setup()
       end,
     },
   })
+end
+
+function M.is_ansible(relative)
+  local name = vim.fs.basename(relative):gsub("%.ya?ml$", "")
+  local play = vim.tbl_contains({ "deploy", "provision", "site", "playbook" }, name)
+  for dir in relative:gmatch("([^/]+)/") do
+    if vim.tbl_contains({ "environments", "vars", "group_vars", "host_vars", "files", "templates", "defaults", "inventory", "inventories", "meta" }, dir) then
+      return false
+    end
+    if vim.tbl_contains({ "tasks", "handlers", "playbooks" }, dir) then
+      play = true
+    end
+  end
+
+  if ("/" .. relative):find("/molecule/", 1, true) then
+    return vim.tbl_contains({ "converge", "prepare", "verify", "cleanup", "create", "destroy" }, name)
+  end
+
+  return play
 end
 
 --- Finds the chart a buffer belongs to, returned as `root, path`, where `path` is the file the lookup ran on.
