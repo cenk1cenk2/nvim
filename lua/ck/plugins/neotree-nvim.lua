@@ -522,9 +522,9 @@ function M.config()
           end
         end
       end
-      M.sources = fn.resolve_ordered(picker, 1, "neo-tree.picker")
-      c.sources = fn.resolve_ordered(c.sources, 1, "neo-tree.sources")
-      c.source_selector.sources = fn.resolve_ordered(c.source_selector.sources, nil, "neo-tree.source_selector.sources")
+      M.sources = fn.resolve_ordered(picker, 1)
+      c.sources = fn.resolve_ordered(c.sources, 1)
+      c.source_selector.sources = fn.resolve_ordered(c.source_selector.sources)
 
       require("neo-tree").setup(c)
     end,

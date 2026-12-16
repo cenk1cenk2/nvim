@@ -441,22 +441,30 @@ end
 ---@field local_keystroke SetupFnLocalKeystroke
 ---@field wk_keystroke SetupFnWkKeystroke
 
----@alias SetupFnResolveOrdered fun(entries: {priority: number}[], field?: integer|string, label?: string): any[]
+local function ordered_caller()
+  local caller = debug.getinfo(3, "Sl")
+  if not caller then
+    return "resolve_ordered"
+  end
+
+  return ("%s:%d"):format(vim.fs.basename(caller.short_src), caller.currentline)
+end
+
+---@alias SetupFnResolveOrdered fun(entries: {priority: number}[], field?: integer|string): any[]
 
 ---@type SetupFnResolveOrdered
-function M.fn.resolve_ordered(entries, field, label)
-  label = label or "resolve_ordered"
+function M.fn.resolve_ordered(entries, field)
   local indices = {}
   local priorities = {}
   for i, entry in ipairs(entries) do
     if type(entry) ~= "table" then
-      log:error("[%s] Entry %d is not a table. Skipping: %s", label, i, entry)
+      log:error("[%s] Entry %d is not a table. Skipping: %s", ordered_caller(), i, entry)
     elseif field and entry[field] == nil then
-      log:error("[%s] Entry %d lacks field %s. Skipping: %s", label, i, field, entry)
+      log:error("[%s] Entry %d lacks field %s. Skipping: %s", ordered_caller(), i, field, entry)
     else
       local priority = entry.priority
       if type(priority) ~= "number" or priority ~= priority then
-        log:warn("[%s] Entry %d has no numeric priority. Placing last: %s", label, i, entry)
+        log:warn("[%s] Entry %d has no numeric priority. Placing last: %s", ordered_caller(), i, entry)
         priority = math.huge
       end
       priorities[i] = priority
