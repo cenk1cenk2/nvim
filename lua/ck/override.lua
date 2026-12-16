@@ -77,7 +77,7 @@ nvim.lsp.servers = {
   "lua_ls",
   "marksman",
   "phpactor",
-  "pkl-lsp",
+  { name = "pkl", package = "pkl-lsp" },
   "prismals",
   "ruff",
   "rust_analyzer",
@@ -97,8 +97,6 @@ nvim.lsp.servers = {
   -- "pyright",
   -- "vectorcode",
 }
-
-nvim.lsp.packages = vim.list_extend(nvim.lsp.packages, nvim.lsp.servers)
 
 --- lazyloaded language servers as plugins
 nvim.lsp.packages = vim.list_extend(nvim.lsp.packages, {

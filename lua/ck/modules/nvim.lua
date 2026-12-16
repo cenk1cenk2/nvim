@@ -40,19 +40,13 @@ end
 
 function M.update_language_servers()
   require("ck.lsp").setup(true)
-  vim.cmd([[MasonUpdate]])
-  vim.cmd([[MasonToolsUpdate]])
+  require("ck.lsp.mason").update(false)
   vim.cmd([[TSUpdate]])
 end
 
 function M.update_language_servers_sync()
   require("ck.lsp").setup(true)
-  log:info("Updating language server registry...")
-  vim.cmd([[MasonUpdate]])
-  log:info("Updating language server registry finished.")
-  log:info("Updating language servers...")
-  vim.cmd([[MasonToolsUpdateSync]])
-  log:info("Updating language servers finished.")
+  require("ck.lsp.mason").update(true)
   log:info("Updating treesitter parsers...")
   vim.cmd([[TSUpdateSync]])
   log:info("Updating treesitter parsers finished.")

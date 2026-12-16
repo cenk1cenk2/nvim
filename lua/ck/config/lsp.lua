@@ -136,7 +136,7 @@ return {
     end,
   },
 
-  ---@type string[]
+  ---@type (string | { name: string, package: string })[]
   servers = {},
   ---@type string[]
   packages = {},
@@ -144,6 +144,9 @@ return {
   automatic_update = true,
 
   tools = {
+    lint = {
+      debounce = 350,
+    },
     format = {
       enable = true,
       pattern = { "*" },

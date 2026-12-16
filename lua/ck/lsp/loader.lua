@@ -39,8 +39,8 @@ end
 
 ---Setup a language server by providing a name
 function M.setup()
-  for _, server_name in ipairs(nvim.lsp.servers) do
-    launch_server(server_name)
+  for _, server in ipairs(nvim.lsp.servers) do
+    launch_server(type(server) == "table" and server.name or server)
   end
 end
 

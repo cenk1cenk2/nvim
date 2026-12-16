@@ -32,18 +32,77 @@ function M.config()
       end
     end,
     autocmds = function()
+      for bufnr in pairs(M.timers) do
+        M.cancel(bufnr)
+      end
+
       return {
         {
-          event = { "TextChanged", "TextChangedI", "BufReadPost" },
+          event = { "TextChanged", "TextChangedI", "BufReadPost", "BufWritePost", "BufUnload", "BufWipeout" },
           group = "__linter",
+          clear = true,
           pattern = "*",
-          callback = function()
-            require("lint").try_lint()
-          end,
+          callback = M.on_event,
         },
       }
     end,
   })
+end
+
+M.timers = {}
+
+function M.cancel(bufnr)
+  local timer = M.timers[bufnr]
+  if timer then
+    timer:close()
+    M.timers[bufnr] = nil
+  end
+end
+
+function M.on_event(event)
+  local bufnr = event.buf
+  if event.event == "BufUnload" or event.event == "BufWipeout" or vim.bo[bufnr].buftype ~= "" then
+    M.cancel(bufnr)
+    return
+  end
+
+  local tick = vim.api.nvim_buf_get_changedtick(bufnr)
+  local edit = event.event == "TextChanged" or event.event == "TextChangedI"
+  if edit and vim.b[bufnr].lint_tick == tick then
+    return
+  end
+
+  local function run()
+    vim.api.nvim_buf_call(bufnr, function()
+      vim.b.lint_tick = tick
+      local stdin_only = edit or vim.bo.modified or vim.fn.filereadable(vim.api.nvim_buf_get_name(bufnr)) == 0
+      require("lint").try_lint(nil, { filter = stdin_only and "stdin" or nil })
+    end)
+  end
+
+  local delay = nvim.lsp.tools.lint.debounce
+  if not edit or delay <= 0 then
+    M.cancel(bufnr)
+    run()
+    return
+  end
+
+  local timer = M.timers[bufnr] or assert(vim.uv.new_timer())
+  M.timers[bufnr] = timer
+  timer:start(
+    delay,
+    0,
+    vim.schedule_wrap(function()
+      if M.timers[bufnr] ~= timer or timer:is_active() then
+        return
+      end
+
+      M.cancel(bufnr)
+      if vim.api.nvim_buf_is_loaded(bufnr) and vim.bo[bufnr].buftype == "" and vim.api.nvim_buf_get_changedtick(bufnr) == tick then
+        run()
+      end
+    end)
+  )
 end
 
 function M.register()
@@ -76,7 +135,7 @@ function M.extend_tools()
   lint.linters["shellcheck"] = vim.tbl_deep_extend("force", require("lint.linters.shellcheck"), {
     args = {
       "--format",
-      "json",
+      "json1",
       "-s",
       "bash",
       "-",
