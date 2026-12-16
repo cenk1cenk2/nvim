@@ -26,13 +26,12 @@ function M.config()
       })
 
       fn.setup_callback(require("ck.plugins.edgy-nvim").name, function(c)
-        vim.list_extend(c.bottom, {
-          {
-            ft = "gitlab",
-            title = "Gitlab",
-            size = {
-              height = nvim.ui.dimensions.dock("height", "sm"),
-            },
+        table.insert(c.bottom, {
+          priority = 900,
+          ft = "gitlab",
+          title = "Gitlab",
+          size = {
+            height = nvim.ui.dimensions.dock("height", "sm"),
           },
         })
 

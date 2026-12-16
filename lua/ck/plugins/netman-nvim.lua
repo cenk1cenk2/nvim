@@ -14,8 +14,12 @@ function M.config()
     end,
     configure = function(_, fn)
       fn.setup_callback(require("ck.plugins.neotree-nvim").name, function(c)
-        table.insert(c.sources, "netman.ui.neo-tree")
-        table.insert(c.source_selector.sources, { source = "netman.ui.neo-tree", display_name = (" %s Remote "):format(nvim.ui.icons.kind.Struct) })
+        table.insert(c.sources, { "netman.ui.neo-tree", priority = 600, alias = "remote", picker_priority = 200, position = "left" })
+        table.insert(c.source_selector.sources, {
+          priority = 200,
+          source = "netman.ui.neo-tree",
+          display_name = (" %s Remote "):format(nvim.ui.icons.kind.Struct),
+        })
 
         return c
       end)

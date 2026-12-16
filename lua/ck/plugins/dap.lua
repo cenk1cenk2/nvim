@@ -34,20 +34,46 @@ function M.config()
           name = "dap",
         }
 
-        c.sources.per_filetype["dap-repl"] = { "dap" }
+        local sources = c.sources.per_filetype
+        sources["dap-repl"] = sources["dap-repl"] or {}
+        table.insert(sources["dap-repl"], { "dap", priority = 100 })
 
         return c
       end)
 
       fn.setup_callback(require("ck.plugins.edgy-nvim").name, function(c)
-        vim.list_extend(c.bottom, {
-          {
-            ft = "dap-repl",
-            title = "Dap Replication",
-            size = {
-              height = nvim.ui.dimensions.dock("height", "sm"),
-            },
+        table.insert(c.bottom, {
+          priority = 300,
+          ft = "dap-repl",
+          title = "Dap Replication",
+          size = {
+            height = nvim.ui.dimensions.dock("height", "sm"),
           },
+        })
+
+        return c
+      end)
+
+      local lualine = require("ck.plugins.lualine-nvim")
+      fn.setup_callback(lualine.name, function(c)
+        table.insert(c.sections.y, {
+          priority = 800,
+          function()
+            return ("%s - %s"):format(nvim.ui.icons.ui.Bug, require("dap").status())
+          end,
+          color = function()
+            return {
+              fg = nvim.ui.colors.yellow[300],
+              bg = nvim.ui.colors.bg[300],
+            }
+          end,
+          cond = function()
+            if not is_loaded("dap") or require("dap").status() == "" then
+              return false
+            end
+
+            return lualine.conditions.hide_in_width()
+          end,
         })
 
         return c

@@ -18,11 +18,10 @@ function M.config()
       })
 
       fn.setup_callback(require("ck.plugins.edgy-nvim").name, function(c)
-        vim.list_extend(c.bottom, {
-          {
-            ft = "trouble",
-            title = "LSP Trouble",
-          },
+        table.insert(c.bottom, {
+          priority = 400,
+          ft = "trouble",
+          title = "LSP Trouble",
         })
 
         return c

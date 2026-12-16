@@ -18,13 +18,12 @@ function M.config()
       })
 
       fn.setup_callback(require("ck.plugins.edgy-nvim").name, function(c)
-        vim.list_extend(c.bottom, {
-          {
-            ft = "nvim-docs-view",
-            title = "LSP Documentation",
-            size = {
-              height = nvim.ui.dimensions.dock("height", "md"),
-            },
+        table.insert(c.bottom, {
+          priority = 700,
+          ft = "nvim-docs-view",
+          title = "LSP Documentation",
+          size = {
+            height = nvim.ui.dimensions.dock("height", "md"),
           },
         })
 

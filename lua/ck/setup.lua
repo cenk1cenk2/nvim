@@ -427,6 +427,7 @@ end
 -- fn functions
 
 ---@class SetupFn
+---@field resolve_ordered SetupFnResolveOrdered
 ---@field add_disabled_filetypes SetupFnAddDisabledFiletypes
 ---@field add_disabled_buffertypes SetupFnAddDisabledBuffertypes
 ---@field add_pickable_filetypes SetupFnAddPickableFiletypes
@@ -439,6 +440,34 @@ end
 ---@field keystroke SetupFnKeystroke
 ---@field local_keystroke SetupFnLocalKeystroke
 ---@field wk_keystroke SetupFnWkKeystroke
+
+---@alias SetupFnResolveOrdered fun(entries: {priority: number}[], field?: integer|string): any[]
+
+---@type SetupFnResolveOrdered
+function M.fn.resolve_ordered(entries, field)
+  local indices = {}
+  for i in ipairs(entries) do
+    indices[i] = i
+  end
+
+  table.sort(indices, function(a, b)
+    if entries[a].priority == entries[b].priority then
+      return a < b
+    end
+
+    return entries[a].priority < entries[b].priority
+  end)
+
+  return vim.tbl_map(function(i)
+    if field then
+      return entries[i][field]
+    end
+
+    local value = vim.tbl_extend("force", {}, entries[i])
+    value.priority = nil
+    return value
+  end, indices)
+end
 
 ---@alias SetupFnAddDisabledFiletypes fun(ft: string[]): nil
 

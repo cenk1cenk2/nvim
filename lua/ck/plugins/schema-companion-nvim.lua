@@ -13,6 +13,32 @@ function M.config()
         ft = { "yaml", "helm", "yaml.*", "json*", "toml" },
       }
     end,
+    configure = function(_, fn)
+      local lualine = require("ck.plugins.lualine-nvim")
+      fn.setup_callback(lualine.name, function(c)
+        table.insert(c.sections.y, {
+          priority = 1100,
+          function()
+            local schemas = require("schema-companion").get_current_schemas()
+            return ("%s %s"):format(nvim.ui.icons.ui.Table, schemas):sub(-64)
+          end,
+          color = {
+            fg = nvim.ui.colors.purple[600],
+            bg = nvim.ui.colors.bg[300],
+          },
+          cond = function()
+            return lualine.conditions.hide_in_width()
+              and vim.tbl_contains(
+                { "yaml", "helm", "yaml.helm-values", "yaml.compose", "yaml.gitlab-ci", "json", "json5", "jsonc", "toml" },
+                vim.api.nvim_get_option_value("ft", { buf = 0 })
+              )
+              and is_loaded("schema-companion")
+          end,
+        })
+
+        return c
+      end)
+    end,
     setup = function()
       ---@type schema_companion.Config
       return {

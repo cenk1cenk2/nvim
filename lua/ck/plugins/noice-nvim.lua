@@ -32,6 +32,42 @@ function M.config()
       --
       --   return c
       -- end)
+
+      fn.setup_callback(require("ck.plugins.lualine-nvim").name, function(c)
+        table.insert(c.sections.c, {
+          priority = 100,
+          function()
+            return require("noice").api.status.message.get_hl()
+          end,
+          cond = function()
+            return is_loaded("noice") and require("noice").api.status.message.has()
+          end,
+        })
+
+        table.insert(c.sections.x, {
+          priority = 300,
+          function()
+            return require("noice").api.status.mode.get()
+          end,
+          color = { fg = nvim.ui.colors.yellow[600] },
+          cond = function()
+            return is_loaded("noice") and require("noice").api.status.mode.has()
+          end,
+        })
+
+        table.insert(c.sections.x, {
+          priority = 400,
+          function()
+            return require("noice").api.statusline.command.get()
+          end,
+          color = { fg = nvim.ui.colors.blue[600] },
+          cond = function()
+            return is_loaded("noice") and require("noice").api.statusline.command.has()
+          end,
+        })
+
+        return c
+      end)
     end,
     setup = function()
       ---@type NoiceConfig

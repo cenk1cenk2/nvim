@@ -11,6 +11,22 @@ function M.config()
         "folke/lazy.nvim",
       }
     end,
+    configure = function(_, fn)
+      fn.setup_callback(require("ck.plugins.lualine-nvim").name, function(c)
+        table.insert(c.sections.y, {
+          priority = 200,
+          function()
+            return require("lazy.status").updates()
+          end,
+          cond = function()
+            return is_loaded("lazy") and require("lazy.status").has_updates()
+          end,
+          color = { fg = nvim.ui.colors.yellow[900] },
+        })
+
+        return c
+      end)
+    end,
     wk = function(_, categories, fn)
       ---@type WKMappings
       return {

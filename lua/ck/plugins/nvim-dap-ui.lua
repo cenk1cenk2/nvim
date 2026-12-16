@@ -25,39 +25,45 @@ function M.config()
       })
 
       fn.setup_callback(require("ck.plugins.edgy-nvim").name, function(c)
-        vim.list_extend(c.right, {
-          {
-            title = "Dap Watches",
-            ft = "dapui_watches",
-            size = {
-              width = nvim.ui.dimensions.dock("width", "md"),
-            },
+        table.insert(c.right, {
+          priority = 700,
+          title = "Dap Watches",
+          ft = "dapui_watches",
+          size = {
+            width = nvim.ui.dimensions.dock("width", "md"),
           },
-          {
-            title = "Dap Stacks",
-            ft = "dapui_stacks",
-            size = {
-              width = nvim.ui.dimensions.dock("width", "md"),
-            },
+        })
+        table.insert(c.right, {
+          priority = 800,
+          title = "Dap Stacks",
+          ft = "dapui_stacks",
+          size = {
+            width = nvim.ui.dimensions.dock("width", "md"),
           },
-          {
-            title = "Dap Breakpoints",
-            ft = "dapui_breakpoints",
-            size = {
-              width = nvim.ui.dimensions.dock("width", "md"),
-            },
+        })
+        table.insert(c.right, {
+          priority = 900,
+          title = "Dap Breakpoints",
+          ft = "dapui_breakpoints",
+          size = {
+            width = nvim.ui.dimensions.dock("width", "md"),
           },
         })
 
-        vim.list_extend(c.bottom, {
-          {
-            ft = "dapui_scopes",
-            title = "Dap Scopes",
-            size = {
-              height = nvim.ui.dimensions.dock("height", "sm"),
-            },
+        table.insert(c.bottom, {
+          priority = 500,
+          ft = "dapui_scopes",
+          title = "Dap Scopes",
+          size = {
+            height = nvim.ui.dimensions.dock("height", "sm"),
           },
         })
+
+        return c
+      end)
+
+      fn.setup_callback(require("ck.plugins.lualine-nvim").name, function(c)
+        table.insert(c.extensions, { "nvim-dap-ui", priority = 400 })
 
         return c
       end)

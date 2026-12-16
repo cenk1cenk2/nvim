@@ -21,6 +21,32 @@ function M.config()
         },
       }
     end,
+    configure = function(_, fn)
+      local lualine = require("ck.plugins.lualine-nvim")
+      fn.setup_callback(lualine.name, function(c)
+        table.insert(c.sections.y, {
+          priority = 600,
+          function()
+            return ("%s"):format(nvim.ui.icons.ui.History)
+          end,
+          color = function()
+            return {
+              fg = nvim.ui.colors.green[300],
+              bg = nvim.ui.colors.bg[300],
+            }
+          end,
+          cond = function()
+            if not is_loaded("possession") or require("possession").session_name == "" then
+              return false
+            end
+
+            return lualine.conditions.hide_in_width()
+          end,
+        })
+
+        return c
+      end)
+    end,
     setup = function()
       return {
         session_dir = join_paths(get_data_dir(), "sessions"),

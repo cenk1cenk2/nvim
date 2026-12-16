@@ -33,13 +33,12 @@ function M.config()
       })
 
       fn.setup_callback(require("ck.plugins.edgy-nvim").name, function(c)
-        vim.list_extend(c.left, {
-          {
-            ft = "DiffviewFiles",
-            title = "Diffview",
-            size = {
-              width = nvim.ui.dimensions.dock("width", "sm"),
-            },
+        table.insert(c.left, {
+          priority = 200,
+          ft = "DiffviewFiles",
+          title = "Diffview",
+          size = {
+            width = nvim.ui.dimensions.dock("width", "sm"),
           },
         })
 

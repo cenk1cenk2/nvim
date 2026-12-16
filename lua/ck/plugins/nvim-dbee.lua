@@ -24,9 +24,11 @@ function M.config()
                   name = "cmp-dbee",
                 }
 
-                c.sources.per_filetype.sql = { "dbee" }
-                c.sources.per_filetype.mysql = { "dbee" }
-                c.sources.per_filetype.plsql = { "dbee" }
+                local sources = c.sources.per_filetype
+                for _, ft in ipairs({ "sql", "mysql", "plsql" }) do
+                  sources[ft] = sources[ft] or {}
+                  table.insert(sources[ft], { "dbee", priority = 100 })
+                end
 
                 return c
               end)
@@ -55,30 +57,28 @@ function M.config()
       end)
 
       fn.setup_callback(require("ck.plugins.edgy-nvim").name, function(c)
-        vim.list_extend(c.right, {
-          {
-            ft = "dbee",
-            title = "Database",
-            size = {
-              width = nvim.ui.dimensions.dock("width", "md"),
-            },
-            filter = function(buf)
-              return not vim.api.nvim_buf_get_name(buf):find("^dbee-result.*")
-            end,
+        table.insert(c.right, {
+          priority = 1100,
+          ft = "dbee",
+          title = "Database",
+          size = {
+            width = nvim.ui.dimensions.dock("width", "md"),
           },
+          filter = function(buf)
+            return not vim.api.nvim_buf_get_name(buf):find("^dbee-result.*")
+          end,
         })
 
-        vim.list_extend(c.bottom, {
-          {
-            ft = "dbee-result",
-            title = "Database",
-            size = {
-              height = nvim.ui.dimensions.dock("height", "sm"),
-            },
-            filter = function(buf)
-              return vim.api.nvim_buf_get_name(buf):find("^dbee-result.*")
-            end,
+        table.insert(c.bottom, {
+          priority = 800,
+          ft = "dbee-result",
+          title = "Database",
+          size = {
+            height = nvim.ui.dimensions.dock("height", "sm"),
           },
+          filter = function(buf)
+            return vim.api.nvim_buf_get_name(buf):find("^dbee-result.*")
+          end,
         })
 
         return c

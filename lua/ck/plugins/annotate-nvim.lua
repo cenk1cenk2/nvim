@@ -21,15 +21,31 @@ function M.config()
           name = "annotate",
           module = "annotate.blink",
         }
-        c.sources.per_filetype.annotate = function()
-          return {
-            "snippets",
-            "path",
-            "buffer",
-            "ripgrep",
-            "annotate",
-          }
-        end
+
+        local sources = c.sources.per_filetype
+        sources.annotate = vim.list_extend(sources.annotate or {}, {
+          { "snippets", priority = 100 },
+          { "path", priority = 200 },
+          { "buffer", priority = 300 },
+          { "ripgrep", priority = 400 },
+          { "annotate", priority = 500 },
+        })
+
+        return c
+      end)
+
+      local lualine = require("ck.plugins.lualine-nvim")
+      fn.setup_callback(lualine.name, function(c)
+        table.insert(c.sections.y, {
+          priority = 700,
+          "annotate",
+          icon = nvim.ui.icons.ui.Note,
+          color = {
+            fg = nvim.ui.colors.yellow[600],
+            bg = nvim.ui.colors.bg[300],
+          },
+          cond = lualine.conditions.hide_in_width,
+        })
 
         return c
       end)

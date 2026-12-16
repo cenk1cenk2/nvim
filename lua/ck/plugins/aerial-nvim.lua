@@ -18,15 +18,20 @@ function M.config()
       })
 
       fn.setup_callback(require("ck.plugins.edgy-nvim").name, function(c)
-        vim.list_extend(c.right, {
-          {
-            title = "LSP Outline",
-            ft = "aerial",
-            size = {
-              width = nvim.ui.dimensions.dock("width", "md"),
-            },
+        table.insert(c.right, {
+          priority = 600,
+          title = "LSP Outline",
+          ft = "aerial",
+          size = {
+            width = nvim.ui.dimensions.dock("width", "md"),
           },
         })
+
+        return c
+      end)
+
+      fn.setup_callback(require("ck.plugins.lualine-nvim").name, function(c)
+        table.insert(c.extensions, { "aerial", priority = 200 })
 
         return c
       end)

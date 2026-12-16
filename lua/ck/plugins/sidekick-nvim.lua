@@ -20,13 +20,12 @@ function M.config()
       })
 
       fn.setup_callback(require("ck.plugins.edgy-nvim").name, function(c)
-        vim.list_extend(c.right, {
-          {
-            ft = "sidekick_terminal",
-            title = "Sidekick",
-            size = {
-              width = nvim.ui.dimensions.dock("width", "xl"),
-            },
+        table.insert(c.right, {
+          priority = 500,
+          ft = "sidekick_terminal",
+          title = "Sidekick",
+          size = {
+            width = nvim.ui.dimensions.dock("width", "xl"),
           },
         })
 

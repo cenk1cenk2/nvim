@@ -18,6 +18,22 @@ function M.config()
         },
       }
     end,
+    configure = function(_, fn)
+      fn.setup_callback(require("ck.plugins.blink-cmp").name, function(c)
+        c.sources.providers.lazydev = {
+          name = "LD",
+          module = "lazydev.integrations.blink",
+          score_offset = 15,
+        }
+
+        local sources = c.sources.per_filetype
+        sources.lua = sources.lua or {}
+        sources.lua.inherit_defaults = true
+        table.insert(sources.lua, { "lazydev", priority = 100 })
+
+        return c
+      end)
+    end,
     setup = function()
       ---@type lazydev.Config
       return {

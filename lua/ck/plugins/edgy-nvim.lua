@@ -20,14 +20,17 @@ function M.config()
     setup = function()
       ---@type Edgy.Config
       return {
+        top = {},
         left = {},
         right = {},
         bottom = {
           {
+            priority = 100,
             ft = "qf",
             title = "QuickFix",
           },
           {
+            priority = 200,
             ft = "help",
             size = {
               height = nvim.ui.dimensions.dock("height", "lg"),
@@ -161,7 +164,11 @@ function M.config()
         },
       }
     end,
-    on_setup = function(c)
+    on_setup = function(c, _, fn)
+      for _, edge in ipairs({ "top", "bottom", "left", "right" }) do
+        c[edge] = fn.resolve_ordered(c[edge])
+      end
+
       require("edgy").setup(c)
     end,
     autocmds = function()

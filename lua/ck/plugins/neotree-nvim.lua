@@ -26,41 +26,41 @@ function M.config()
       })
 
       fn.setup_callback(require("ck.plugins.edgy-nvim").name, function(c)
-        vim.list_extend(c.left, {
-          {
-            title = "Neo-Tree",
-            ft = "neo-tree",
-            size = {
-              width = nvim.ui.dimensions.dock("width", "sm"),
-            },
-            filter = function(buf)
-              return vim.b[buf].neo_tree_source == "filesystem" or vim.b[buf].neo_tree_source == "remote"
-            end,
+        table.insert(c.left, {
+          priority = 100,
+          title = "Neo-Tree",
+          ft = "neo-tree",
+          size = {
+            width = nvim.ui.dimensions.dock("width", "sm"),
           },
+          filter = function(buf)
+            return M.left_sources[vim.b[buf].neo_tree_source] == true
+          end,
         })
 
-        vim.list_extend(c.right, {
-          {
-            title = "Neo-Tree Git",
-            ft = "neo-tree",
-            filter = function(buf)
-              return vim.b[buf].neo_tree_source == "git_status"
-            end,
-          },
-          {
-            title = "Neo-Tree Buffers",
-            ft = "neo-tree",
-            filter = function(buf)
-              return vim.b[buf].neo_tree_source == "buffers"
-            end,
-          },
-          {
-            title = "Neo-Tree LSP Outline",
-            ft = "neo-tree",
-            filter = function(buf)
-              return vim.b[buf].neo_tree_source == "document_symbols"
-            end,
-          },
+        table.insert(c.right, {
+          priority = 100,
+          title = "Neo-Tree Git",
+          ft = "neo-tree",
+          filter = function(buf)
+            return vim.b[buf].neo_tree_source == "git_status"
+          end,
+        })
+        table.insert(c.right, {
+          priority = 200,
+          title = "Neo-Tree Buffers",
+          ft = "neo-tree",
+          filter = function(buf)
+            return vim.b[buf].neo_tree_source == "buffers"
+          end,
+        })
+        table.insert(c.right, {
+          priority = 300,
+          title = "Neo-Tree LSP Outline",
+          ft = "neo-tree",
+          filter = function(buf)
+            return vim.b[buf].neo_tree_source == "document_symbols"
+          end,
         })
 
         return c
@@ -165,7 +165,12 @@ function M.config()
       end
 
       return {
-        sources = { "filesystem", "buffers", "git_status", "document_symbols" },
+        sources = {
+          { "filesystem", priority = 100, position = "left" },
+          { "buffers", priority = 300 },
+          { "git_status", priority = 400 },
+          { "document_symbols", priority = 500 },
+        },
         event_handlers = {
           { event = events.FILE_MOVED, handler = on_move },
           { event = events.FILE_RENAMED, handler = on_move },
@@ -174,10 +179,7 @@ function M.config()
           winbar = false,
           statusline = false,
           sources = {
-            { source = "filesystem", display_name = (" %s Files "):format(nvim.ui.icons.ui.Folder) },
-            -- { source = "buffers", display_name = (" %s Buffers "):format(nvim.ui.icons.ui.File) },
-            -- { source = "git_status", display_name = (" %s Git "):format(nvim.ui.icons.ui.Git) },
-            -- { source = "document_symbols", display_name = (" %s Symbols "):format(nvim.ui.icons.kind.Function) },
+            { priority = 100, source = "filesystem", display_name = (" %s Files "):format(nvim.ui.icons.ui.Folder) },
           },
         },
         close_if_last_window = false, -- Close Neo-tree if it is the last window left in the tab
@@ -508,7 +510,20 @@ function M.config()
         },
       }
     end,
-    on_setup = function(c)
+    on_setup = function(c, _, fn)
+      local picker = {}
+      M.left_sources = {}
+      for _, source in ipairs(c.sources) do
+        local name = source.alias or source[1]
+        table.insert(picker, { name, priority = source.picker_priority or source.priority })
+        if source.position == "left" then
+          M.left_sources[name] = true
+        end
+      end
+      M.sources = fn.resolve_ordered(picker, 1)
+      c.sources = fn.resolve_ordered(c.sources, 1)
+      c.source_selector.sources = fn.resolve_ordered(c.source_selector.sources)
+
       require("neo-tree").setup(c)
     end,
     wk = function(config, categories, fn)
@@ -555,9 +570,8 @@ function M.config()
         {
           fn.wk_keystroke({ "?" }),
           function()
-            local sources = { "filesystem", "remote", "buffers", "git_status", "document_symbols" }
-
-            vim.ui.select(sources, {
+            require("neo-tree")
+            vim.ui.select(M.sources, {
               prompt = "Change tree source: ",
               default = M.source,
             }, function(source)
@@ -645,5 +659,6 @@ function M.config()
 end
 
 M.source = ""
+M.left_sources = {}
 
 return M

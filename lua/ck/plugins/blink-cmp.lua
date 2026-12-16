@@ -65,23 +65,7 @@ function M.config()
                   },
                 }
 
-                local cb = c.sources.default
-
-                c.sources.default = function(ctx)
-                  return vim.list_extend({ "copilot" }, cb(ctx))
-                end
-
-                -- TODO: this does not have a way to add it back to the default configuration which is wierd, if it had this it would have been more convient to use this
-                -- require("ck.setup").hook_callback(require("ck.plugins.blink-cmp").name, { require("ck.setup").HOOK_EVENTS.HAS_FINISHED_ON_DONE }, function(event)
-                --   require("blink-cmp").add_source_provider("copilot", {
-                --     name = "copilot",
-                --     module = "blink-copilot",
-                --     score_offset = 100,
-                --     async = true,
-                --     opts = {
-                --       kind_icon = nvim.ui.icons.misc.Robot,
-                --     },
-                --   })
+                table.insert(c.sources.default, { "copilot", priority = 100 })
 
                 return c
               end)
@@ -95,40 +79,50 @@ function M.config()
         "blink-cmp-menu",
         "blink-cmp-documentation",
       })
+
+      local lualine = require("ck.plugins.lualine-nvim")
+      fn.setup_callback(lualine.name, function(c)
+        table.insert(c.sections.x, {
+          priority = 200,
+          function()
+            return ("%s%s%s"):format(
+              require("luasnip").locally_jumpable(1) and nvim.ui.icons.ui.BoxLeft or "",
+              nvim.ui.icons.kind.Snippet,
+              require("luasnip").locally_jumpable(-1) and nvim.ui.icons.ui.BoxRight or ""
+            )
+          end,
+          color = { fg = nvim.ui.colors.white, bg = nvim.ui.colors.orange[300] },
+          cond = function()
+            if not is_loaded("luasnip") then
+              return false
+            end
+
+            return lualine.conditions.hide_in_width() and (require("luasnip").locally_jumpable(1) or require("luasnip").locally_jumpable(-1))
+          end,
+        })
+
+        return c
+      end)
     end,
     setup = function()
       ---@type blink.cmp.Config
       return {
         sources = {
-          default = function(ctx)
-            return {
-              "lsp",
-              "omni",
-              "snippets",
-              "path",
-              "buffer",
-              "ripgrep",
-            }
-          end,
+          default = {
+            { "lsp", priority = 200 },
+            { "omni", priority = 300 },
+            { "snippets", priority = 400 },
+            { "path", priority = 500 },
+            { "buffer", priority = 600 },
+            { "ripgrep", priority = 700 },
+          },
           per_filetype = {
-            gitcommit = function()
-              return { inherit_defaults = true, "git" }
-            end,
-            zsh = function()
-              return { inherit_defaults = true, "zsh" }
-            end,
-            lua = function()
-              return { inherit_defaults = true, "lazydev" }
-            end,
+            gitcommit = { inherit_defaults = true, { "git", priority = 100 } },
+            zsh = { inherit_defaults = true, { "zsh", priority = 100 } },
           },
           providers = {
             lsp = {
               score_offset = 10,
-            },
-            lazydev = {
-              name = "LD",
-              module = "lazydev.integrations.blink",
-              score_offset = 15,
             },
             ripgrep = {
               module = "blink-ripgrep",
@@ -379,7 +373,14 @@ function M.config()
         },
       }
     end,
-    on_setup = function(c)
+    on_setup = function(c, _, fn)
+      c.sources.default = fn.resolve_ordered(c.sources.default, 1)
+      for ft, entries in pairs(c.sources.per_filetype) do
+        local sources = fn.resolve_ordered(entries, 1)
+        sources.inherit_defaults = entries.inherit_defaults
+        c.sources.per_filetype[ft] = sources
+      end
+
       require("blink-cmp").setup(c)
     end,
     on_done = function()

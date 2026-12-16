@@ -48,20 +48,18 @@ function M.config()
       })
 
       fn.setup_callback(require("ck.plugins.edgy-nvim").name, function(c)
-        vim.list_extend(c.right, {
-          {
-            ft = "neotest-summary",
-            title = "Neotest Summary",
-          },
+        table.insert(c.right, {
+          priority = 1000,
+          ft = "neotest-summary",
+          title = "Neotest Summary",
         })
 
-        vim.list_extend(c.bottom, {
-          {
-            ft = "neotest-output-panel",
-            title = "Neotest Output Panel",
-            size = {
-              height = nvim.ui.dimensions.dock("height", "lg"),
-            },
+        table.insert(c.bottom, {
+          priority = 600,
+          ft = "neotest-output-panel",
+          title = "Neotest Output Panel",
+          size = {
+            height = nvim.ui.dimensions.dock("height", "lg"),
           },
         })
 

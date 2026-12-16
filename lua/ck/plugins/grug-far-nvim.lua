@@ -18,12 +18,11 @@ function M.config()
       })
 
       fn.setup_callback(require("ck.plugins.edgy-nvim").name, function(c)
-        vim.list_extend(c.right, {
-          {
-            ft = "grug-far",
-            size = {
-              width = nvim.ui.dimensions.dock("width", "xl"),
-            },
+        table.insert(c.right, {
+          priority = 400,
+          ft = "grug-far",
+          size = {
+            width = nvim.ui.dimensions.dock("width", "xl"),
           },
         })
         return c

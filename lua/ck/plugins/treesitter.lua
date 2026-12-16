@@ -26,6 +26,29 @@ function M.config()
         },
       }
     end,
+    configure = function(_, fn)
+      local lualine = require("ck.plugins.lualine-nvim")
+      fn.setup_callback(lualine.name, function(c)
+        table.insert(c.sections.y, {
+          priority = 1000,
+          function()
+            return nvim.ui.icons.ui.Tree
+          end,
+          color = function()
+            local buf = vim.api.nvim_get_current_buf()
+            local ok, parser = pcall(vim.treesitter.get_parser, buf)
+
+            return {
+              fg = ok and parser and nvim.ui.colors.green[300] or nvim.ui.colors.red[300],
+              bg = nvim.ui.colors.bg[300],
+            }
+          end,
+          cond = lualine.conditions.hide_in_width,
+        })
+
+        return c
+      end)
+    end,
     setup = function()
       vim.opt.runtimepath:prepend(M.parsers_dir)
 

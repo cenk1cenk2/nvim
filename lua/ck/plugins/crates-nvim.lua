@@ -24,11 +24,9 @@ function M.config()
           name = "crates",
         }
 
-        local cb = c.sources.default
-
-        c.sources.per_filetype["toml"] = function(ctx)
-          return vim.list_extend({ "crates" }, cb(ctx))
-        end
+        local sources = c.sources.per_filetype
+        sources.toml = vim.list_extend(sources.toml or {}, c.sources.default)
+        table.insert(sources.toml, { "crates", priority = 100 })
 
         return c
       end)
