@@ -100,7 +100,7 @@ function M.config()
           group = "_lualine_git",
           callback = function()
             if not M.git.get() then
-              M.git.refresh()
+              M.git.refresh(M.git.root())
             end
           end,
         },
@@ -108,15 +108,15 @@ function M.config()
           event = { "FocusGained", "DirChanged" },
           group = "_lualine_git",
           callback = function()
-            M.git.refresh()
+            M.git.refresh(M.git.root())
           end,
         },
         {
           event = "User",
           pattern = "GitSignsUpdate",
           group = "_lualine_git",
-          callback = function()
-            M.git.refresh()
+          callback = function(event)
+            M.git.refresh(M.git.root(event.data and event.data.buffer))
           end,
         },
       }
@@ -538,11 +538,19 @@ M.git = {
   cache = {},
   ---@type table<string, boolean>
   running = {},
+  ---@type table<string, boolean>
+  pending = {},
+  ---@type table<string, uv.uv_timer_t>
+  timers = {},
 }
 
+---@param bufnr? number
 ---@return string | nil
-function M.git.root()
-  local status = vim.b.gitsigns_status_dict
+function M.git.root(bufnr)
+  if bufnr and not vim.api.nvim_buf_is_valid(bufnr) then
+    return
+  end
+  local status = vim.b[bufnr or 0].gitsigns_status_dict
 
   return status and status.root
 end
@@ -554,13 +562,31 @@ function M.git.get()
   return root and M.git.cache[root]
 end
 
-function M.git.refresh()
-  local root = M.git.root()
-
-  if not root or M.git.running[root] then
+---@param root string | nil
+function M.git.refresh(root)
+  if not root then
+    return
+  end
+  if M.git.running[root] then
+    M.git.pending[root] = true
     return
   end
 
+  if M.git.timers[root] then
+    M.git.timers[root]:close()
+  end
+  local timer
+  timer = vim.defer_fn(function()
+    if M.git.timers[root] == timer then
+      M.git.timers[root] = nil
+      M.git.update(root)
+    end
+  end, 150)
+  M.git.timers[root] = timer
+end
+
+---@param root string
+function M.git.update(root)
   M.git.running[root] = true
 
   ---@type LualineGitState
@@ -575,6 +601,10 @@ function M.git.refresh()
     end
 
     M.git.running[root] = nil
+    if M.git.pending[root] then
+      M.git.pending[root] = nil
+      M.git.refresh(root)
+    end
 
     if not vim.deep_equal(M.git.cache[root], state) then
       M.git.cache[root] = state
