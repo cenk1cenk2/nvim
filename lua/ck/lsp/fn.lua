@@ -282,72 +282,45 @@ function M.restart_lsp(filter)
   -- require("ck.utils").reload_file()
 end
 
-function M.fix_current()
-  local bufnr = vim.api.nvim_get_current_buf()
-  local params = vim.lsp.util.make_range_params(vim.api.nvim_get_current_win(), "utf-8")
-  params.context = { diagnostics = vim.lsp.diagnostic.from(vim.diagnostic.get(bufnr, { lnum = params.range.start.line })) }
-
-  vim.lsp.buf_request_all(bufnr, "textDocument/codeAction", params, function(responses)
-    local fixes = {}
-
-    for client_id, response in pairs(responses) do
-      for _, result in pairs(response.result or {}) do
-        table.insert(fixes, vim.tbl_extend("force", result, { client_id = client_id }))
-      end
-    end
-
-    if #fixes == 0 then
-      log:warn(
-        "[QUICKFIX] Not found: %s",
-        table.concat(
-          vim.tbl_map(function(client)
-            return client.name
-          end, vim.lsp.get_clients({ bufnr = bufnr })),
-          ", "
-        )
-      )
-
+local function apply_action(client, bufnr, action, cb)
+  local function apply(resolved)
+    if not vim.api.nvim_buf_is_loaded(bufnr) then
       return
     end
 
-    local tools_client_id = (vim.lsp.get_clients({ name = nvim.lsp.tools.clients.linters })[1] or {}).id
-
-    local lsp_fixes = vim.tbl_filter(function(fix)
-      if not fix.edit and not fix.command then
-        return false
-      end
-
-      if fix.client_id == tools_client_id then
-        return false
-      end
-
-      return true
-    end, fixes)
-
-    local tool_fixes = vim.tbl_filter(function(fix)
-      if not fix.edit and not fix.command then
-        return false
-      end
-
-      if fix.client_id ~= tools_client_id then
-        return false
-      end
-
-      return true
-    end, fixes)
-
-    local fix = lsp_fixes[1] or tool_fixes[1]
-
-    local client = vim.lsp.get_client_by_id(fix.client_id) or {}
-
-    if fix.edit then
-      vim.lsp.util.apply_workspace_edit(fix.edit, client.offset_encoding or "utf-8")
-    elseif fix.command then
-      vim.lsp.buf_request_sync(bufnr, "workspace/executeCommand", fix.command)
+    if not resolved or not (resolved.edit or resolved.command) or resolved.disabled then
+      log:warn("[QUICKFIX] Cannot apply: %s", action.title)
+      return
     end
 
-    log:info(("[QUICKFIX] %s: %s"):format(client.name, fix.title or ""))
-  end)
+    if resolved.edit then
+      vim.lsp.util.apply_workspace_edit(resolved.edit, client.offset_encoding)
+    end
+    if resolved.command then
+      client:exec_cmd(type(resolved.command) == "string" and resolved or resolved.command, { bufnr = bufnr })
+    end
+
+    if cb then
+      cb()
+    end
+    log:info("[QUICKFIX] %s: %s", client.name, action.title)
+  end
+
+  if type(action.command) ~= "string" and not (action.edit and action.command) and client:supports_method("codeAction/resolve", bufnr) then
+    client:request("codeAction/resolve", action, function(err, resolved)
+      if err then
+        log:warn("[QUICKFIX] %s: %s", client.name, err.message)
+        return
+      end
+      apply(resolved)
+    end, bufnr)
+  else
+    apply(action)
+  end
+end
+
+function M.fix_current()
+  M.call_clients_for_code_action()
 end
 
 function M.remove_unused_imports()
@@ -358,54 +331,45 @@ function M.add_missing_imports()
   return M.call_clients_for_code_action({ "source.addMissingImports" }, nil, { "eslint" })
 end
 
----
----@param context: table<string>
----@param cb? fun(): nil
----@param ignored? table<string>
+---@param context? string[]
+---@param cb? fun()
+---@param ignored? string[]
 function M.call_clients_for_code_action(context, cb, ignored)
   local bufnr = vim.api.nvim_get_current_buf()
-  local params = vim.lsp.util.make_range_params(vim.api.nvim_get_current_win(), "utf-8")
-  params.context = {
-    diagnostics = vim.lsp.diagnostic.from(vim.diagnostic.get(bufnr, { lnum = params.range.start.line })),
-    only = context,
-  }
+  local win = vim.api.nvim_get_current_win()
 
-  vim.lsp.buf_request_all(0, "textDocument/codeAction", params, function(responses)
-    if not responses or vim.tbl_isempty(responses) then
-      log:warn("No response from language servers.")
-      return
-    end
-
-    if vim.tbl_count(responses) == 0 then
-      log:warn("No language server has answered: %s", context)
-    end
-
+  vim.lsp.buf_request_all(bufnr, "textDocument/codeAction", function(client)
+    local params = vim.lsp.util.make_range_params(win, client.offset_encoding)
+    params.context = {
+      diagnostics = vim.lsp.diagnostic.from(vim.diagnostic.get(bufnr, { lnum = params.range.start.line })),
+      only = context,
+    }
+    return params
+  end, function(responses)
+    local fallback
     for client_id, response in pairs(responses) do
-      if response.error then
-        log:warn(response.error.message)
+      local client = vim.lsp.get_client_by_id(client_id)
+      if response.err then
+        log:warn(response.err.message)
+      elseif client and not (ignored and vim.tbl_contains(ignored, client.name)) then
+        for _, action in ipairs(response.result or {}) do
+          if not action.disabled and (action.edit or action.command or client:supports_method("codeAction/resolve", bufnr)) then
+            if context then
+              apply_action(client, bufnr, action, cb)
+            elseif client.name ~= nvim.lsp.tools.clients.linters then
+              return apply_action(client, bufnr, action)
+            elseif not fallback then
+              fallback = { client = client, action = action }
+            end
+          end
+        end
       end
+    end
 
-      for _, result in pairs(response.result or {}) do
-        local client = vim.lsp.get_client_by_id(client_id) or {}
-
-        if ignored and vim.tbl_contains(ignored, client.name) then
-          log:debug("Ignored client: %s -> %s", client.name, context)
-
-          return
-        end
-
-        if result.command then
-          vim.lsp.buf_request_sync(0, "workspace/executeCommand", result.command)
-        elseif result.edit then
-          vim.lsp.util.apply_workspace_edit(result.edit, client.offset_encoding or "utf-8")
-        end
-
-        if cb then
-          cb()
-        end
-
-        log:info("[%s]: %s", client.name, context)
-      end
+    if fallback then
+      apply_action(fallback.client, bufnr, fallback.action)
+    elseif not context then
+      log:warn("[QUICKFIX] No applicable fix found.")
     end
   end)
 end
@@ -414,72 +378,64 @@ function M.rename_file()
   local bufnr = vim.api.nvim_get_current_buf()
   local source = vim.api.nvim_buf_get_name(bufnr)
 
-  local current = vim.api.nvim_buf_get_name(bufnr)
-  vim.ui.input({ prompt = "Rename", default = current }, function(rename)
-    if not rename then
-      vim.notify("File name can not be empty.", vim.log.levels.ERROR)
-
+  vim.ui.input({ prompt = "Rename", default = source }, function(rename)
+    if not rename or rename == "" then
       return
     end
 
-    local stat = vim.uv.fs_stat(rename)
+    local target = vim.fn.fnamemodify(rename, ":p")
+    local params = { files = { { oldUri = vim.uri.from_fname(source), newUri = vim.uri.from_fname(target) } } }
+    local clients = vim.lsp.get_clients({ bufnr = bufnr, method = "workspace/willRenameFiles" })
+    local edits = {}
 
-    if stat and stat.type then
-      vim.notify(("File already exists: %s"):format(rename), vim.log.levels.ERROR)
-
-      return
-    end
-
-    local files = {
-      current = vim.uri_from_fname(current),
-      rename = vim.uri_from_fname(rename),
-    }
-
-    vim.lsp.buf_request(bufnr, "workspace/willRenameFiles", {
-      files = {
-        {
-          oldUri = files.current,
-          newUri = files.rename,
-        },
-      },
-    }, function(error, result, context)
-      local client = vim.lsp.get_client_by_id(context.client_id)
-
-      if client == nil then
-        log:error("LSP client can not be found: %d", context.client_id)
-
+    if #clients > 0 then
+      local responses, err = vim.lsp.buf_request_sync(bufnr, "workspace/willRenameFiles", params, 5000)
+      if not responses then
+        log:error("[RENAME] %s", err)
         return
       end
 
-      if error then
-        log:warn("[RENAME] %s: %s", client.name, error.message)
-
-        return
-      end
-
-      if result == nil or #vim.tbl_keys(result) == nil then
-        log:warn("No language server has answered the rename call.")
-
-        return
-      end
-
-      vim.lsp.util.apply_workspace_edit(result, client.offset_encoding or "utf-8")
-
-      local ok, err = vim.uv.fs_rename(current, rename)
-      if not ok then
-        log:error(
-          string.format("Failed to move file : %s %s %s -> %s", fs.get_project_filepath(current), nvim.ui.icons.ui.DoubleChevronRight, fs.get_project_filepath(rename), err)
-        )
-      end
-
-      for _, b in ipairs(vim.api.nvim_list_bufs()) do
-        if vim.api.nvim_buf_is_valid(b) and vim.api.nvim_buf_get_name(b) == source then
-          vim.api.nvim_buf_set_name(b, rename)
+      for _, client in ipairs(clients) do
+        local response = responses[client.id]
+        if not response or response.err then
+          log:error("[RENAME] %s: %s", client.name, response and response.err.message or "No response")
+          return
+        end
+        if response.result then
+          table.insert(edits, { edit = response.result, encoding = client.offset_encoding })
         end
       end
+    end
 
-      vim.notify(("[RENAME] %s: %s %s %s"):format(client.name, fs.get_project_filepath(current), nvim.ui.icons.ui.DoubleChevronRight, fs.get_project_filepath(rename)))
-    end)
+    if not vim.api.nvim_buf_is_loaded(bufnr) or vim.api.nvim_buf_get_name(bufnr) ~= source then
+      log:error("[RENAME] Source buffer changed")
+      return
+    end
+
+    if vim.uv.fs_lstat(target) or vim.fn.bufloaded(target) == 1 then
+      log:error("[RENAME] File or buffer already exists: %s", target)
+      return
+    end
+
+    local listeners = vim.lsp.get_clients({ bufnr = bufnr, method = "workspace/didRenameFiles" })
+    local ok, err = vim.uv.fs_rename(source, target)
+    if not ok then
+      log:error("[RENAME] %s", err)
+      return
+    end
+
+    -- Edits can reference the old URI until the buffer changes name.
+    for _, item in ipairs(edits) do
+      local applied, reason = pcall(vim.lsp.util.apply_workspace_edit, item.edit, item.encoding)
+      if not applied then
+        log:error("[RENAME] Failed to apply edits: %s", reason)
+      end
+    end
+    vim.api.nvim_buf_set_name(bufnr, target)
+    for _, client in ipairs(listeners) do
+      client:notify("workspace/didRenameFiles", params)
+    end
+    log:info("[RENAME] %s -> %s", fs.get_project_filepath(source), fs.get_project_filepath(target))
   end)
 end
 

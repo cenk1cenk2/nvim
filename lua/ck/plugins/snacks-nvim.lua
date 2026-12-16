@@ -328,11 +328,13 @@ function nvim.fn.close_buffer(opts)
         {
           label = "Yes",
           callback = function()
-            require("bufferline.groups").remove_element("pinned", require("ck.plugins.bufferline-nvim").get_element(opts.bufnr))
+            local element = require("ck.plugins.bufferline-nvim").get_element(opts.bufnr) or { id = opts.bufnr }
+            require("snacks").bufdelete.delete({ buf = opts.bufnr, force = opts.force, wipe = opts.wipe, filter = opts.filter })
 
-            require("snacks").bufdelete.delete({ buf = opts.bufnr, force = true, wipe = opts.wipe, filter = opts.filter })
-
-            require("bufferline.ui").refresh()
+            if not vim.api.nvim_buf_is_valid(opts.bufnr) or not vim.bo[opts.bufnr].buflisted then
+              require("bufferline.groups").remove_element("pinned", element)
+              require("bufferline.ui").refresh()
+            end
           end,
         },
         {

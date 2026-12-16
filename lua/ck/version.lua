@@ -6,7 +6,7 @@ local job = require("ck.utils.job")
 function M.update_repository()
   log:info("Checking for updates...")
 
-  job
+  local _, fetch_code = job
     .create({
       command = "git",
       args = {
@@ -16,6 +16,10 @@ function M.update_repository()
       cwd = get_config_dir(),
     })
     :sync(5000)
+
+  if is_headless() then
+    assert(fetch_code == 0, "Failed to fetch configuration")
+  end
 
   local _, code = job
     .create({
@@ -38,7 +42,11 @@ function M.update_repository()
     return
   end
 
-  job
+  if is_headless() then
+    assert(code == 1, "Failed to compare configuration with upstream")
+  end
+
+  local _, merge_code = job
     .create({
       command = "git",
       args = {
@@ -52,6 +60,10 @@ function M.update_repository()
       end,
     })
     :sync(5000)
+
+  if is_headless() then
+    assert(merge_code == 0, "Failed to fast-forward configuration")
+  end
 end
 
 ---Get the current neovim development branch

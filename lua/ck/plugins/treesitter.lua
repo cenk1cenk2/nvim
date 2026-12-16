@@ -16,7 +16,7 @@ function M.config()
         build = ":TSUpdate",
         branch = "main", -- Changed from "master" to "main"
         event = { "BufReadPre", "BufNewFile", "BufNew" },
-        cmd = { "TSInstall", "TSUninstall", "TSUpdate", "TSUpdateSync" },
+        cmd = { "TSInstall", "TSUninstall", "TSUpdate" },
         dependencies = {
           {
             "windwp/nvim-ts-autotag",
@@ -70,7 +70,10 @@ function M.config()
       end, nvim.treesitter.parsers)
 
       if #not_installed > 0 then
-        require("nvim-treesitter").install(not_installed, { summary = false })
+        local task = require("nvim-treesitter").install(not_installed, { summary = false })
+        if is_headless() then
+          M.install_task = task
+        end
       end
     end,
     on_done = function()

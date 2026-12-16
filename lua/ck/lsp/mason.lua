@@ -98,13 +98,16 @@ local function configure()
   return packages
 end
 
-local function run(pkg, action, opts)
+local function run(pkg, action, opts, failures)
   pending = pending + 1
   local function done(success, result)
     pending = pending - 1
     if success then
       log:info("Mason %s succeeded: %s", action, pkg.name)
     else
+      if failures then
+        table.insert(failures, pkg.name)
+      end
       log:error("Mason %s failed: %s: %s", action, pkg.name, result)
     end
   end
@@ -152,32 +155,71 @@ local function clean()
   end
 end
 
-local function install(pkg)
+local function install(pkg, update, failures)
   if busy(pkg) then
+    if failures then
+      table.insert(failures, pkg.name)
+    end
     return
   end
   if not pkg:is_installed() then
-    run(pkg, "install", {})
-  elseif nvim.lsp.automatic_update then
+    run(pkg, "install", {}, failures)
+  elseif update or nvim.lsp.automatic_update then
     local latest = pkg:get_latest_version()
     if latest ~= pkg:get_installed_version() then
-      run(pkg, "install", { version = latest })
+      run(pkg, "install", { version = latest }, failures)
     end
   end
 end
 
 local function refresh(update, sync)
   if refreshing or pending > 0 then
+    if sync then
+      error("Mason is busy")
+    end
     log:warn("Mason is busy. Retry the update when it finishes.")
     return
   end
 
   refreshing = true
-  local expired, finished = false, false
+  if sync then
+    published = nil
+    local response
+    local ok, err = pcall(registry.update, function(success, result)
+      response = { success, result }
+    end)
+    local finished = ok and vim.wait(30000, function()
+      return response ~= nil
+    end)
+    refreshing = false
+    assert(ok, err)
+    assert(finished, "Registry update timed out or interrupted")
+    if not response[1] then
+      error(vim.inspect(response[2]))
+    end
+
+    local packages = configure()
+    assert(published, "Incomplete package list")
+    local failures = {}
+    for name, pkg in pairs(packages) do
+      local checked, reason = pcall(install, pkg, true, failures)
+      if not checked then
+        table.insert(failures, ("%s: %s"):format(name, reason))
+      end
+    end
+    assert(
+      vim.wait(300000, function()
+        return pending == 0
+      end),
+      "Package update timed out or interrupted"
+    )
+    assert(#failures == 0, "Failed or busy packages: " .. table.concat(failures, ", "))
+    return
+  end
+
   local function done(success, result)
     refreshing = false
-    finished = true
-    if expired or not success then
+    if not success then
       published = nil
       log:error("Mason registry refresh failed: %s", result)
       return
@@ -189,7 +231,7 @@ local function refresh(update, sync)
         log:warn("Cannot update Mason tools: incomplete package list.")
         return
       end
-      vim.cmd(sync and "MasonToolsUpdateSync" or "MasonToolsUpdate")
+      vim.cmd("MasonToolsUpdate")
       return
     end
 
@@ -207,11 +249,6 @@ local function refresh(update, sync)
   local ok, err = pcall(update and registry.update or registry.refresh, vim.schedule_wrap(done))
   if not ok then
     done(false, err)
-  elseif sync and not vim.wait(30000, function()
-    return finished
-  end) then
-    expired = true
-    log:error("Timed out waiting for the Mason registry.")
   end
 end
 

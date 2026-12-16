@@ -1,7 +1,5 @@
 local M = {}
 
-local log = require("ck.log")
-
 function M.rebuild_latest_neovim()
   require("ck.modules.terminal").open({
     name = "rebuild",
@@ -18,18 +16,56 @@ function M.update()
 end
 
 function M.update_sync()
-  log:warn("Triggered the special update method.")
+  local failures = {}
+  local function step(name, fn)
+    local ok, err = pcall(fn)
+    if not ok then
+      table.insert(failures, ("%s: %s"):format(name, err))
+    end
+  end
 
-  xpcall(function()
+  step("Configuration", function()
     require("ck"):update()
+  end)
 
-    vim.cmd([[Lazy! update]])
-    -- vim.cmd([[Lazy! sync]])
+  step("Lazy", function()
+    local runner = require("lazy.manage").update({ show = false })
+    assert(
+      vim.wait(300000, function()
+        return not runner:is_running()
+      end),
+      "Plugin update timed out or interrupted"
+    )
 
-    M.update_language_servers_sync()
-  end, debug.traceback)
+    local failed = {}
+    for _, plugin in ipairs(require("lazy").plugins()) do
+      if require("lazy.core.plugin").has_errors(plugin) then
+        table.insert(failed, plugin.name)
+      end
+    end
+    assert(#failed == 0, "Plugin updates failed: " .. table.concat(failed, ", "))
+  end)
 
-  vim.cmd([[qa!]])
+  step("Mason", function()
+    require("ck.lsp").setup(true)
+    require("ck.lsp.mason").update(true)
+  end)
+
+  step("Treesitter", function()
+    local treesitter = require("nvim-treesitter")
+    local install = require("ck.plugins.treesitter").install_task
+    if install then
+      assert(install:wait(300000), "Parser installation failed")
+    end
+    assert(treesitter.update():wait(300000), "Parser update failed")
+  end)
+
+  if #failures > 0 then
+    vim.api.nvim_err_writeln(table.concat(failures, "\n"))
+    vim.cmd("cquit!")
+    return
+  end
+  vim.cmd("qa!")
 end
 
 function M.rebuild_and_update()
@@ -42,14 +78,6 @@ function M.update_language_servers()
   require("ck.lsp").setup(true)
   require("ck.lsp.mason").update(false)
   vim.cmd([[TSUpdate]])
-end
-
-function M.update_language_servers_sync()
-  require("ck.lsp").setup(true)
-  require("ck.lsp.mason").update(true)
-  log:info("Updating treesitter parsers...")
-  vim.cmd([[TSUpdateSync]])
-  log:info("Updating treesitter parsers finished.")
 end
 
 function M.setup()

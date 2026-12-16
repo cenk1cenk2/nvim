@@ -54,6 +54,7 @@ function M.capabilities()
   -- comes from LspRename custom function
   capabilities.workspace.fileOperations = {
     willRename = true,
+    didRename = true,
   }
 
   local cok, cmp_nvim_lsp = pcall(require, "cmp_nvim_lsp")
@@ -110,7 +111,7 @@ function M.on_attach(client, bufnr)
   require("ck.keys.lsp").on_attach(client, bufnr)
 
   if M.is_lsp_feature_enabled(nvim.lsp.features.codelens.enabled, client, bufnr) then
-    M.attach_codelens(client, bufnr)
+    vim.lsp.codelens.enable(true, { bufnr = bufnr })
   end
 
   if M.is_lsp_feature_enabled(nvim.lsp.features.inlay_hints.enabled, client, bufnr) then
@@ -133,52 +134,6 @@ end
 ---@param enabled NvimLspFeaturePredicate
 function M.is_lsp_feature_enabled(enabled, ...)
   return (type(enabled) == "boolean" and enabled) or (type(enabled) == "function" and enabled(...)) or false
-end
-
----@type LspOnCallback
-function M.attach_codelens(client, bufnr)
-  local method = "textDocument/codeLens"
-  local ok, codelens_supported = pcall(function()
-    return client:supports_method(method)
-  end)
-
-  if not ok or not codelens_supported then
-    return
-  end
-
-  local group = "lsp_codelens_refresh"
-  local events = { "LspAttach", "InsertLeave", "BufEnter", "CursorHold" }
-
-  local autocmd_ok, autocmds = pcall(vim.api.nvim_get_autocmds, {
-    group = group,
-    buffer = bufnr,
-    event = events,
-  })
-
-  if autocmd_ok and #autocmds > 0 then
-    return
-  end
-
-  local augroup = vim.api.nvim_create_augroup(group, { clear = false })
-  vim.api.nvim_create_autocmd(events, {
-    group = group,
-    buffer = bufnr,
-    callback = function()
-      vim.schedule(function()
-        if #vim.lsp.get_clients({ bufnr = bufnr, method = method }) == 0 then
-          pcall(vim.lsp.codelens.refresh, { bufnr = bufnr })
-        end
-      end)
-    end,
-  })
-
-  vim.api.nvim_create_autocmd({ "BufDelete" }, {
-    group = group,
-    buffer = bufnr,
-    callback = function()
-      vim.api.nvim_del_augroup_by_id(augroup)
-    end,
-  })
 end
 
 ---@type LspOnCallback
