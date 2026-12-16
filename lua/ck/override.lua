@@ -204,6 +204,7 @@ nvim.treesitter.parsers = {
   "toml",
   "tsx",
   "typescript",
+  "typst",
   "vim",
   "vimdoc",
   "vue",

@@ -3,7 +3,7 @@ local M = {}
 
 M.name = "nvim-treesitter/nvim-treesitter"
 
--- local log = require("ck.log")
+local log = require("ck.log")
 
 M.parsers_dir = join_paths(get_data_dir(), "parsers")
 
@@ -87,16 +87,9 @@ function M.config()
         })
       end
 
-      local installed = require("nvim-treesitter.config").get_installed("parsers")
-      local not_installed = vim.tbl_filter(function(parser)
-        return not vim.tbl_contains(installed, parser)
-      end, nvim.treesitter.parsers)
-
-      if #not_installed > 0 then
-        local task = require("nvim-treesitter").install(not_installed, { summary = false })
-        if is_headless() then
-          M.install_task = task
-        end
+      local task = M.sync_parsers()
+      if is_headless() then
+        M.install_task = task
       end
     end,
     on_done = function()
@@ -206,10 +199,7 @@ function M.config()
         {
           fn.wk_keystroke({ categories.TREESITTER, "R" }),
           function()
-            local installed = require("nvim-treesitter.config").get_installed("parsers")
-            for _, parser in ipairs(installed) do
-              vim.cmd(("TSInstall! %s"):format(parser))
-            end
+            M.sync_parsers(true)
           end,
           desc = "reinstall all treesitter packages",
         },
@@ -228,6 +218,68 @@ function M.config()
       }
     end,
   })
+end
+
+function M.sync_parsers(force)
+  local ts = require("nvim-treesitter")
+  -- Run TSUpdate registrations before inspecting custom parsers and dependencies.
+  ts.get_available()
+  local registry = require("nvim-treesitter.parsers")
+  local installed = ts.get_installed()
+  local keep, install = {}, {}
+  local complete = #nvim.treesitter.parsers > 0
+
+  local function include(name)
+    if keep[name] ~= nil then
+      return keep[name]
+    end
+    keep[name] = true
+    local parser = registry[name]
+    if not parser or parser.tier == 4 then
+      complete = false
+      keep[name] = false
+      log:warn("Skipping unsupported Tree-sitter parser: %s", name)
+      return false
+    end
+    for _, dependency in ipairs(parser.requires or {}) do
+      if not include(dependency) then
+        keep[name] = false
+      end
+    end
+    return keep[name]
+  end
+
+  for _, name in ipairs(nvim.treesitter.parsers) do
+    if include(name) and (force or not vim.list_contains(installed, name)) then
+      table.insert(install, name)
+    end
+  end
+  for name in pairs(nvim.treesitter.custom_parsers) do
+    include(name)
+  end
+
+  local stale = {}
+  for _, name in ipairs(installed) do
+    if keep[name] == nil then
+      if not registry[name] or registry[name].tier == 4 then
+        log:warn("Skipping unsupported installed Tree-sitter parser: %s", name)
+      elseif complete then
+        table.insert(stale, name)
+      end
+    end
+  end
+
+  if #stale > 0 then
+    log:info("Uninstalling stale Tree-sitter parsers: %s", table.concat(stale, ", "))
+    local task = ts.uninstall(stale)
+    if is_headless() then
+      task:wait(30000)
+    end
+  end
+
+  if #install > 0 then
+    return ts.install(install, { force = force, summary = force })
+  end
 end
 
 return M
