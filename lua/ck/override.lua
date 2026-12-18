@@ -74,6 +74,7 @@ nvim.lsp.servers = {
   "jsonls",
   "jsonnet_ls",
   "laravel_lsp",
+  "lemminx",
   "lua_ls",
   "marksman",
   "phpactor",

@@ -10,7 +10,7 @@ function M.config()
       return {
         "cenk1cenk2/schema-companion.nvim",
         -- dir = "~/development/schema-companion.nvim",
-        ft = { "yaml", "helm", "yaml.*", "json*", "toml" },
+        ft = { "yaml", "helm", "yaml.*", "json*", "toml", "xml" },
       }
     end,
     configure = function(_, fn)
@@ -29,7 +29,7 @@ function M.config()
           cond = function()
             return lualine.conditions.hide_in_width()
               and vim.tbl_contains(
-                { "yaml", "helm", "yaml.helm-values", "yaml.compose", "yaml.gitlab-ci", "json", "json5", "jsonc", "toml" },
+                { "yaml", "helm", "yaml.helm-values", "yaml.compose", "yaml.gitlab-ci", "json", "json5", "jsonc", "toml", "xml" },
                 vim.api.nvim_get_option_value("ft", { buf = 0 })
               )
               and is_loaded("schema-companion")
@@ -51,7 +51,7 @@ function M.config()
     end,
     autocmds = function()
       return {
-        require("ck.modules.autocmds").init_with({ "FileType" }, { "yaml", "helm", "yaml.*", "json*", "toml" }, function(event)
+        require("ck.modules.autocmds").init_with({ "FileType" }, { "yaml", "helm", "yaml.*", "json*", "toml", "xml" }, function(event)
           return {
             keymaps = function(_, fn)
               ---@type KeymapMappings
