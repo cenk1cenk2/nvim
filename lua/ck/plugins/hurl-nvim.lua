@@ -172,18 +172,15 @@ function M.config()
             local log = require("ck.log")
             local job = require("ck.utils.job")
 
-            job
-              .create({
-                command = join_paths(get_config_dir(), "utils", "scripts", "curl-to-hurl.sh"),
-                -- writer = vim.fn.getreg(vim.v.register or nvim.system_register),
-                on_success = function(j)
-                  local generated = table.concat(j:result(), "\n")
+            job.run({
+              command = join_paths(get_config_dir(), "utils", "scripts", "curl-to-hurl.sh"),
+              on_success = function(lines)
+                local generated = table.concat(lines, "\n")
 
-                  log:info("Copied generated hurl to clipboard.")
-                  vim.fn.setreg(vim.v.register or nvim.system_register, generated)
-                end,
-              })
-              :start()
+                log:info("Copied generated hurl to clipboard.")
+                vim.fn.setreg(vim.v.register or nvim.system_register, generated)
+              end,
+            })
           end,
           desc = "curl to hurl",
         },
@@ -193,15 +190,13 @@ function M.config()
             local log = require("ck.log")
             local job = require("ck.utils.job")
 
-            job
-              .create({
-                command = "pkill",
-                args = { "hurl" },
-                on_success = function()
-                  log:info("Killed running hurl instance.")
-                end,
-              })
-              :start()
+            job.run({
+              command = "pkill",
+              args = { "hurl" },
+              on_success = function()
+                log:info("Killed running hurl instance.")
+              end,
+            })
           end,
           desc = "kill running hurl instance",
         },

@@ -40,7 +40,6 @@ function M.config()
         library = {
           { path = "luvit-meta/library", words = { "vim%.uv" } },
           { path = "lazy.nvim" },
-          { path = "plenary.nvim" },
           { path = "which-key.nvim" },
         },
       }

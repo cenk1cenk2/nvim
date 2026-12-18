@@ -46,13 +46,8 @@ function nvim.fn.maximize_window(full)
   vim.cmd("wincmd _")
 
   for _, size in ipairs(sizes) do
-    if vim.wo[size.win].winfixwidth then
-      vim.api.nvim_win_set_width(size.win, size.width)
-    end
-
-    if vim.wo[size.win].winfixheight then
-      vim.api.nvim_win_set_height(size.win, size.height)
-    end
+    local opts = vim.wo[size.win]
+    vim.api.nvim_win_resize(size.win, opts.winfixwidth and size.width or -1, opts.winfixheight and size.height or -1, {})
   end
 end
 

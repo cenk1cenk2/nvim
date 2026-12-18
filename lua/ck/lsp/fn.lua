@@ -105,9 +105,11 @@ end
 
 ---@param opts vim.diagnostic.JumpOpts
 function M.jump(opts)
-  opts = vim.tbl_deep_extend("force", opts, { float = { border = nvim.lsp.popup_border } })
-
-  vim.diagnostic.jump(opts)
+  vim.diagnostic.jump(vim.tbl_extend("force", opts, {
+    on_jump = function(_, bufnr)
+      vim.diagnostic.open_float({ bufnr = bufnr, scope = "cursor", focus = false, border = nvim.lsp.popup_border })
+    end,
+  }))
 end
 
 function M.show_line_diagnostics()

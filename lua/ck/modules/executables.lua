@@ -4,8 +4,6 @@ local utils = require("ck.utils")
 
 local M = {}
 
----@module "plenary.job"
-
 ---@return string[]
 function M.get_selection()
   local bufnr = vim.api.nvim_get_current_buf()
@@ -13,82 +11,31 @@ function M.get_selection()
   return utils.get_visual_selection() or vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
 end
 
----@alias ProcessResultCallback fun(j: Job): string[]
-
----@param j Job
----@param cb ProcessResultCallback?
----@return string[]
-local function process_result(j, cb)
-  if cb == nil then
-    return j:result()
-  end
-
-  return cb(j)
-end
-
----
 ---@param lines string[]
 ---@param opts CommandJob
----@param cb ProcessResultCallback?
----@return Job
-function M.run_buffer_command(lines, opts, cb)
+function M.run_buffer_command(lines, opts)
   local bufnr = vim.api.nvim_get_current_buf()
-  local j = job.create(vim.tbl_extend("force", opts, {
-    writer = lines,
-    on_success = function(j)
+
+  return job.run(vim.tbl_extend("force", opts, {
+    stdin = lines,
+    on_success = function(output)
       log:info("Ran command: %s", opts.command)
 
-      vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, process_result(j, cb))
-    end,
-    on_failure = function(j)
-      log:error("Error running command:\n%s", table.concat(j:stderr_result(), "\n"))
+      vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, output)
     end,
   }))
-  j:start()
-
-  return j
 end
 
----
 ---@param opts CommandJob
----@param cb ProcessResultCallback?
----@return Job
-function M.run_clipboard_command(opts, cb)
-  local j = job.create(vim.tbl_extend("force", opts, {
-    on_success = function(j)
-      local generated = process_result(j, cb)
-
+---@param lines? string[]
+function M.run_clipboard_command(opts, lines)
+  return job.run(vim.tbl_extend("force", opts, {
+    stdin = lines,
+    on_success = function(output)
       log:info("Copied result of command to clipboard: %s", opts.command)
-      vim.fn.setreg(vim.v.register or nvim.system_register, generated)
+      vim.fn.setreg(vim.v.register or nvim.system_register, output)
     end,
   }))
-
-  j:start()
-
-  return j
-end
-
----
----@param lines string[]
----@param opts CommandJob
----@param cb ProcessResultCallback?
----@return Job
-function M.run_buffer_clipboard_command(lines, opts, cb)
-  local j = job.create(vim.tbl_extend("force", opts, {
-    writer = lines,
-    on_success = function(j)
-      local generated = process_result(j, cb)
-
-      log:info("Copied result of command to clipboard: %s", opts.command)
-      vim.fn.setreg(vim.v.register or nvim.system_register, generated)
-    end,
-    on_failure = function(j)
-      log:error("Error running command:\n%s", table.concat(j:stderr_result(), "\n"))
-    end,
-  }))
-  j:start()
-
-  return j
 end
 
 function M.run_genpass()
@@ -177,17 +124,15 @@ end
 
 function M.set_kubecontext()
   local stdout, code = job
-    .create({
+    .run({
       command = "kubectl",
+      timeout = 3000,
       args = { "config", "get-contexts", "-o", "name" },
       env = {
         PATH = ("%s:%s"):format(vim.fn.expand("~/.local/share/mise/shims"), vim.env["PATH"]),
       },
-      log = {
-        on_success = false,
-      },
     })
-    :sync(3000)
+    :wait()
 
   if code > 0 then
     error("Can not fetch availabe Kubernetes contexts.")
@@ -198,21 +143,16 @@ function M.set_kubecontext()
       return
     end
 
-    job
-      .create({
-        command = "kubectx",
-        args = { context },
-        env = {
-          PATH = ("%s:%s"):format(vim.fn.expand("~/.local/share/mise/shims"), vim.env["PATH"]),
-        },
-        log = {
-          on_success = false,
-        },
-        on_success = function()
-          log:info("Kubernetes context has been set: %s", context)
-        end,
-      })
-      :start()
+    job.run({
+      command = "kubectx",
+      args = { context },
+      env = {
+        PATH = ("%s:%s"):format(vim.fn.expand("~/.local/share/mise/shims"), vim.env["PATH"]),
+      },
+      on_success = function()
+        log:info("Kubernetes context has been set: %s", context)
+      end,
+    })
   end)
 end
 
@@ -238,13 +178,7 @@ function M.setup()
                 return
               end
 
-              if item.compact then
-                item.process_result = function(j)
-                  return table.concat(j:result(), ""):gsub("\n", "")
-                end
-              end
-
-              M.run_buffer_clipboard_command(lines, item, item.process_result)
+              M.run_clipboard_command(item, lines)
             end
 
             vim.ui.select({
@@ -293,13 +227,7 @@ function M.setup()
                 return
               end
 
-              if item.compact then
-                item.process_result = function(j)
-                  return table.concat(j:result(), ""):gsub("\n", "")
-                end
-              end
-
-              M.run_buffer_clipboard_command(lines, item, item.process_result)
+              M.run_clipboard_command(item, lines)
             end
 
             vim.ui.select({

@@ -61,7 +61,7 @@ function M.update_sync()
   end)
 
   if #failures > 0 then
-    vim.api.nvim_err_writeln(table.concat(failures, "\n"))
+    vim.api.nvim_echo({ { table.concat(failures, "\n") } }, true, { err = true })
     vim.cmd("cquit!")
     return
   end

@@ -1,65 +1,46 @@
 local M = {}
 
----@module "plenary.job"
-
 local log = require("ck.log")
 
----@class CommandJob: Job
----@field on_success? function (j: Job): nil
----@field on_failure? function (j: Job): nil
----@field log? CommandJobLogCallback
+---@class CommandJob
+---@field command string
+---@field args? string[]
+---@field cwd? string
+---@field env? table<string, string>
+---@field stdin? string[]
+---@field timeout? integer
+---@field on_success? fun(lines: string[])
+---@field quiet? boolean
 
----@class CommandJobLogCallback
----@field on_success? boolean
----@field on_failure? boolean
-
---- Creates a command job through plenary.
 ---@param command CommandJob
----@return Job
-function M.create(command)
-  ---@type CommandJob
-  command = vim.tbl_deep_extend("force", {
-    log = {
-      on_success = false,
-      on_failure = true,
-    },
-  }, command)
+function M.run(command)
+  local argv = vim.list_extend({ command.command }, command.args or {})
+  log:debug("Will run job: %s", table.concat(argv, " "))
 
-  local Job = require("plenary.job")
+  return vim.async.run(function()
+    local result = vim.async.await(3, vim.system, argv, {
+      cwd = command.cwd,
+      env = command.env,
+      stdin = command.stdin,
+      timeout = command.timeout,
+      detach = true,
+      text = true,
+    })
+    vim.async.await(1, vim.schedule)
 
-  local cmd = vim.trim(("%s %s"):format(command.command, table.concat(command.args or {}, " "):gsub("%%", "%%%%")))
-  log:debug(("Will run job: %s"):format(cmd))
+    local stdout = result.stdout or ""
+    local lines = stdout == "" and {} or vim.split((stdout:gsub("\n$", "")), "\n", { plain = true })
+    local code = result.code == 0 and result.signal ~= 0 and 128 + result.signal or result.code
+    if code == 0 then
+      if command.on_success then
+        command.on_success(lines)
+      end
+    elseif not command.quiet then
+      log:error("Command failed with exit code %d: %s\n%s", code, command.command, result.stderr)
+    end
 
-  local job = Job:new(vim.tbl_extend("force", command, {
-    env = vim.tbl_extend("force", vim.fn.environ(), command.env or {}),
-    enabled_recording = true,
-    detached = true,
-    on_exit = function(j, code)
-      vim.schedule(function()
-        if code == 0 then
-          if command.log.on_success then
-            log:info("Command executed: %s", cmd)
-
-            log:debug("%s -> %s", cmd, j:result())
-          end
-
-          if command.on_success then
-            command.on_success(j)
-          end
-        else
-          if command.log.on_failure then
-            log:error("Command failed with exit code %d: %s -> %s", code, cmd, j:result())
-          end
-
-          if command.on_failure then
-            command.on_failure(j)
-          end
-        end
-      end)
-    end,
-  }))
-
-  return job
+    return lines, code
+  end)
 end
 
 return M

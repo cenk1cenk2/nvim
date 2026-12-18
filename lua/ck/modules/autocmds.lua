@@ -15,7 +15,7 @@ function M.q_close_autocmd(pattern)
             nvim.fn.close_buffer({ bufnr = event.buf, force = true })
           end,
           mode = "n",
-          buffer = event.buf,
+          buf = event.buf,
         },
       },
     }

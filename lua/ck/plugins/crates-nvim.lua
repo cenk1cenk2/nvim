@@ -69,7 +69,7 @@ function M.config()
                     require("crates").toggle()
                   end,
                   desc = "toggle ui",
-                  buffer = event.buf,
+                  buf = event.buf,
                 },
                 {
                   fn.local_keystroke({ "Q" }),
@@ -77,7 +77,7 @@ function M.config()
                     require("crates").reload()
                   end,
                   desc = "reload",
-                  buffer = event.buf,
+                  buf = event.buf,
                 },
                 {
                   fn.local_keystroke({ "k" }),
@@ -87,7 +87,7 @@ function M.config()
                     end
                   end,
                   desc = "reload",
-                  buffer = event.buf,
+                  buf = event.buf,
                 },
               }
             end,

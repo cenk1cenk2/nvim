@@ -53,7 +53,7 @@ function M.setup()
         group = "_terminal",
         pattern = "*",
         callback = function(event)
-          vim.keymap.set("n", "<LeftRelease>", "<LeftRelease>i", { silent = true, buffer = event.buf })
+          vim.keymap.set("n", "<LeftRelease>", "<LeftRelease>i", { silent = true, buf = event.buf })
         end,
       },
     },
@@ -302,14 +302,12 @@ end
 ---@return string[]
 function M.kubectl(args)
   local stdout, code = job
-    .create({
+    .run({
       command = "kubectl",
       args = args,
-      log = {
-        on_success = false,
-      },
+      timeout = 3000,
     })
-    :sync(3000)
+    :wait()
 
   if code > 0 then
     error(("Can not run kubectl %s."):format(table.concat(args, " ")))
@@ -406,7 +404,7 @@ function M.create(spec, win)
   vim.b[terminal.buf].ck_terminal = name
 
   vim.api.nvim_create_autocmd("TermClose", {
-    buffer = terminal.buf,
+    buf = terminal.buf,
     once = true,
     callback = function()
       M.forget(terminal)
@@ -427,14 +425,14 @@ function M.create(spec, win)
         for _, key in ipairs({ "q", "<CR>", "i" }) do
           vim.keymap.set({ "n", "t" }, key, function()
             terminal:close()
-          end, { silent = true, nowait = true, buffer = terminal.buf })
+          end, { silent = true, nowait = true, buf = terminal.buf })
         end
       end)
     end,
   })
 
   vim.api.nvim_create_autocmd("BufWipeout", {
-    buffer = terminal.buf,
+    buf = terminal.buf,
     once = true,
     callback = function()
       M.forget(terminal)

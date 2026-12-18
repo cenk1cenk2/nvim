@@ -192,7 +192,7 @@ function M.config()
                 end,
                 desc = "Grug Far: toggle --multiline",
                 mode = { "n" },
-                buffer = event.buf,
+                buf = event.buf,
               },
               {
                 "<localleader>S",
@@ -201,7 +201,7 @@ function M.config()
                 end,
                 desc = "Grug Far: toggle --fixed-strings",
                 mode = { "n" },
-                buffer = event.buf,
+                buf = event.buf,
               },
               {
                 "<localleader>I",
@@ -210,7 +210,7 @@ function M.config()
                 end,
                 mode = { "n" },
                 desc = "Grug Far: toggle --no-ignore-dot",
-                buffer = event.buf,
+                buf = event.buf,
               },
               {
                 "<localleader>C",
@@ -219,7 +219,7 @@ function M.config()
                 end,
                 mode = { "n" },
                 desc = "Grug Far: toggle --smart-case",
-                buffer = event.buf,
+                buf = event.buf,
               },
               {
                 "<localleader>X",
@@ -228,7 +228,7 @@ function M.config()
                 end,
                 mode = { "n" },
                 desc = "Grug Far: toggle replace empty",
-                buffer = event.buf,
+                buf = event.buf,
               },
             },
           }

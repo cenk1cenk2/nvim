@@ -74,7 +74,7 @@ end
 ---@field [1]? string
 ---@field [2]? string|fun()
 ---@field desc? string|fun():string
----@field buffer? number|boolean
+---@field buf? integer
 ---@field mode? string|string[]
 ---@alias KeymapOpts vim.keymap.set.Opts?
 ---@alias LoadKeymapsFn fun(mappings: KeymapMappings, opts: KeymapOpts): nil
