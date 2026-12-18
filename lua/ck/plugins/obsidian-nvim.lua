@@ -301,7 +301,7 @@ function M.config()
                     return require("obsidian.api").follow_link()
                   end,
                   desc = "go to file",
-                  buffer = event.buf,
+                  buf = event.buf,
                   expr = true,
                 },
                 {
@@ -310,7 +310,7 @@ function M.config()
                     return require("obsidian.api").smart_action()
                   end,
                   desc = "obsidian smart action",
-                  buffer = event.buf,
+                  buf = event.buf,
                 },
                 {
                   fn.local_keystroke({ "c" }),
@@ -318,7 +318,7 @@ function M.config()
                     return require("obsidian.api").toggle_checkbox()
                   end,
                   desc = "obsidian toggle checkbox",
-                  buffer = event.buf,
+                  buf = event.buf,
                 },
               }
             end,

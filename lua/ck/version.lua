@@ -7,7 +7,8 @@ function M.update_repository()
   log:info("Checking for updates...")
 
   local _, fetch_code = job
-    .create({
+    .run({
+      timeout = 5000,
       command = "git",
       args = {
         "fetch",
@@ -15,14 +16,15 @@ function M.update_repository()
       },
       cwd = get_config_dir(),
     })
-    :sync(5000)
+    :wait()
 
   if is_headless() then
     assert(fetch_code == 0, "Failed to fetch configuration")
   end
 
   local _, code = job
-    .create({
+    .run({
+      timeout = 10000,
       command = "git",
       args = {
         "diff",
@@ -30,11 +32,9 @@ function M.update_repository()
         "--quiet",
       },
       cwd = get_config_dir(),
-      log = {
-        on_failure = false,
-      },
+      quiet = true,
     })
-    :sync(10000)
+    :wait()
 
   if code == 0 then
     log:info("Configuration is already up-to-date.")
@@ -47,7 +47,8 @@ function M.update_repository()
   end
 
   local _, merge_code = job
-    .create({
+    .run({
+      timeout = 5000,
       command = "git",
       args = {
         "merge",
@@ -55,11 +56,11 @@ function M.update_repository()
         "--progress",
       },
       cwd = get_config_dir(),
-      on_success = function(j)
-        log:info("Finished update:\n%s", table.concat(j:result(), "\n"))
+      on_success = function(lines)
+        log:info("Finished update:\n%s", table.concat(lines, "\n"))
       end,
     })
-    :sync(5000)
+    :wait()
 
   if is_headless() then
     assert(merge_code == 0, "Failed to fast-forward configuration")
@@ -70,7 +71,8 @@ end
 ---@return string|nil
 function M.get_config_branch()
   local stdout, code = job
-    .create({
+    .run({
+      timeout = 5000,
       command = "git",
       args = {
         "rev-parse",
@@ -79,7 +81,7 @@ function M.get_config_branch()
       },
       cwd = get_config_dir(),
     })
-    :sync(5000)
+    :wait()
 
   if code > 0 and #stdout == 0 then
     return
@@ -92,7 +94,8 @@ end
 ---@return string?
 function M.get_config_tag()
   local stdout, code = job
-    .create({
+    .run({
+      timeout = 5000,
       command = "git",
       args = {
         "describe",
@@ -101,7 +104,7 @@ function M.get_config_tag()
       },
       cwd = get_config_dir(),
     })
-    :sync(5000)
+    :wait()
 
   if code > 0 and #stdout == 0 then
     return
@@ -114,7 +117,8 @@ end
 ---@return string|nil
 function M.get_config_sha()
   local stdout, code = job
-    .create({
+    .run({
+      timeout = 5000,
       command = "git",
       args = {
         "log",
@@ -123,7 +127,7 @@ function M.get_config_sha()
       },
       cwd = get_config_dir(),
     })
-    :sync(5000)
+    :wait()
 
   if code > 0 and #stdout == 0 then
     return
@@ -148,11 +152,12 @@ end
 ---@return string?
 function M.get_nvim_version()
   local stdout, code = job
-    .create({
+    .run({
+      timeout = 5000,
       command = "nvim",
       args = { "--version" },
     })
-    :sync(5000)
+    :wait()
 
   if code > 0 and #stdout == 0 then
     return

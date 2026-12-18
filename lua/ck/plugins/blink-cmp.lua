@@ -189,7 +189,7 @@ function M.config()
               opts = {
                 complete_func = function()
                   local omnifunc = vim.bo.omnifunc
-                  if omnifunc == "" or omnifunc == "v:lua.vim.lsp.omnifunc" then
+                  if type(omnifunc) ~= "string" or omnifunc == "v:lua.vim.lsp.omnifunc" then
                     return ""
                   end
 

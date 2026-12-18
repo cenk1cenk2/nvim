@@ -1,7 +1,6 @@
 local M = {}
 
 local plugins = {
-  "plenary-nvim",
   "lazy-nvim",
   "snacks-nvim",
   "mini-nvim-icons",

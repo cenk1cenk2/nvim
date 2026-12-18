@@ -70,11 +70,11 @@ function M.config()
         show_guides = true,
         on_attach = function(bufnr)
           -- Jump forwards/backwards with '{' and '}'
-          vim.keymap.set("n", "{", ":AerialPrev<CR>", { silent = true, buffer = bufnr })
-          vim.keymap.set("n", "}", ":AerialNext<CR>", { silent = true, buffer = bufnr })
+          vim.keymap.set("n", "{", ":AerialPrev<CR>", { silent = true, buf = bufnr })
+          vim.keymap.set("n", "}", ":AerialNext<CR>", { silent = true, buf = bufnr })
           -- Jump up the tree with '[[' or ']]'
-          vim.keymap.set("n", "[[", ":AerialPrevUp<CR>", { silent = true, buffer = bufnr })
-          vim.keymap.set("n", "]]", ":AerialNextUp<CR>", { silent = true, buffer = bufnr })
+          vim.keymap.set("n", "[[", ":AerialPrevUp<CR>", { silent = true, buf = bufnr })
+          vim.keymap.set("n", "]]", ":AerialNextUp<CR>", { silent = true, buf = bufnr })
         end,
         -- A list of all symbols to display. Set to false to display all symbols.
         -- This can be a filetype map (see :help aerial-filetype-map)

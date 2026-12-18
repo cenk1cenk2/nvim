@@ -1,7 +1,5 @@
 local M = {}
 
----@module "plenary.path"
-
 --- Returns the cwd for the project.
 ---@return string?
 function M.get_cwd()
@@ -56,7 +54,7 @@ end
 ---@param bufnr? number
 ---@return string
 function M.get_buffer_filepath(bufnr)
-  return require("plenary.path").new(vim.api.nvim_buf_get_name(bufnr or vim.api.nvim_get_current_buf())):absolute()
+  return vim.api.nvim_buf_get_name(bufnr or 0)
 end
 
 --- Returns the buffer absolute dir path.
@@ -74,10 +72,10 @@ function M.get_project_buffer_filepath(bufnr)
 end
 
 --- Returns the buffer relative file path in the project.
----@param path? string
+---@param path string
 ---@return string
 function M.get_project_filepath(path)
-  return require("plenary.path").new(path):make_relative()
+  return vim.fn.fnamemodify(path, ":.")
 end
 
 --- Returns the buffer relative dir path in the project.

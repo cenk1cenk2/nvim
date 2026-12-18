@@ -62,7 +62,7 @@ function M.config()
                     return require("schema-companion").select_matching_schema()
                   end,
                   desc = "select from matching schema",
-                  buffer = event.buf,
+                  buf = event.buf,
                 },
                 {
                   fn.local_keystroke({ "f" }),
@@ -70,7 +70,7 @@ function M.config()
                     return require("schema-companion").select_schema()
                   end,
                   desc = "select schema",
-                  buffer = event.buf,
+                  buf = event.buf,
                 },
                 {
                   fn.local_keystroke({ "R" }),
@@ -78,7 +78,7 @@ function M.config()
                     require("schema-companion").match()
                   end,
                   desc = "rematch schema",
-                  buffer = event.buf,
+                  buf = event.buf,
                 },
                 {
                   fn.local_keystroke({ "k" }),
@@ -86,7 +86,7 @@ function M.config()
                     require("schema-companion").sources.matchers.kubernetes.change_version()
                   end,
                   desc = "set kubernetes version",
-                  buffer = event.buf,
+                  buf = event.buf,
                 },
               }
             end,
