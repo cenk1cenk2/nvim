@@ -190,7 +190,7 @@ function M.config()
                 complete_func = function()
                   local omnifunc = vim.bo.omnifunc
                   if omnifunc == "" or omnifunc == "v:lua.vim.lsp.omnifunc" then
-                    return nil
+                    return ""
                   end
 
                   return omnifunc
