@@ -55,7 +55,7 @@ return {
       yamlls = {
         enabled = true,
         diagnosticsLimit = 50,
-        showDiagnosticsDirectly = false,
+        showDiagnosticsDirectly = true,
         path = "yaml-language-server",
         config = {
           validate = true,
