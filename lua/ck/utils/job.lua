@@ -17,7 +17,7 @@ function M.run(command)
   local argv = vim.list_extend({ command.command }, command.args or {})
   log:debug("Will run job: %s", table.concat(argv, " "))
 
-  return vim.async.run(function()
+  local task = vim.async.run(function()
     local result = vim.async.await(3, vim.system, argv, {
       cwd = command.cwd,
       env = command.env,
@@ -41,6 +41,14 @@ function M.run(command)
 
     return lines, code
   end)
+
+  task:on_complete(function(err)
+    if err and not command.quiet then
+      log:error("Command failed to run: %s\n%s", command.command, err)
+    end
+  end)
+
+  return task
 end
 
 return M
