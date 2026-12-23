@@ -50,7 +50,6 @@ function M.config()
           return env
         end,
         on_init = {
-          "set exit-empty on",
           "set -g status on",
         },
         toggle = {
